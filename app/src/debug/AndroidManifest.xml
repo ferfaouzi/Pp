@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Version de test uniquement : HTTP non chiffré permis vers la machine locale (tests, serveur de développement). -->
+    <application android:networkSecurityConfig="@xml/network_debug" />
+</manifest>

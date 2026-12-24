@@ -1,0 +1,8 @@
+source,title,brand,model,reference,condition,price,currency,delivery_fee,warranty,url,collected_at,attributes
+Site DEMO 1,SSD Nova S1 1 To,Nova,S1,NV-S1-1T,NEW,239,TND,7,2 ans,,2026-12-20,storage=1 To
+Site DEMO 2 (Europe),SSD Nova S1 1 To,Nova,S1,NV-S1-1T,NEW,64.90,EUR,12,2 ans,,2026-12-19,storage=1 To
+Site DEMO 1,SSD Nova S1 2 To,Nova,S1,NV-S1-2T,NEW,395,TND,7,2 ans,,2026-12-20,storage=2 To
+Site DEMO 1,Smartphone Nova X5 256 Go,Nova,X5,NV-X5-256,NEW,1199,TND,0,1 an,,2026-12-20,storage=256 Go;ram=8 Go
+Site DEMO 3,Smartphone Nova X5 128 Go,Nova,X5,NV-X5-128,NEW,999,TND,8,1 an,,2026-12-18,storage=128 Go;ram=8 Go
+Site DEMO 1,NovaBook 14 Core i5 16 Go,Nova,NovaBook 14,NB14-16,NEW,1990,TND,0,1 an,,2026-12-20,cpu=Core i5;ram=16 Go;storage=512 Go
+Site DEMO 3,Machine à laver NovaWash 8 kg,Nova,Wash 8,NW-8,NEW,1449,TND,35,2 ans,,2026-12-18,capacity=8 kg
