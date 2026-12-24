@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "Tunisoum"
-include(":domain", ":app")
+include(":domain", ":app", ":server")

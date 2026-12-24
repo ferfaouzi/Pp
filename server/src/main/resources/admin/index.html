@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>TUNISOUM · Administration</title>
+<style>
+:root{--ink:#14202b;--muted:#5b6b7a;--line:#d9e0e6;--bg:#f4f6f8;--card:#fff;--blue:#0b4a7f;--accent:#b4451f}
+@media (prefers-color-scheme:dark){:root{--ink:#e8eef3;--muted:#9fb0bf;--line:#2c3a47;--bg:#0f171e;--card:#17222c;--blue:#7db8e8;--accent:#f0936f}}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+header{display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:12px 20px;background:var(--card);border-bottom:1px solid var(--line)}h1{font-size:18px;margin:0;color:var(--blue)}
+nav{display:flex;gap:4px;flex-wrap:wrap;flex:1}button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:42px}button{cursor:pointer}button:hover{border-color:var(--blue)}
+button[aria-current=page],button.main{background:var(--blue);color:var(--card);border-color:var(--blue)}button.danger{color:var(--accent);border-color:var(--accent)}:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+main{padding:20px;max-width:1300px;margin:auto}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}.stats div,.item,#login{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}.stats b{display:block;font-size:26px;font-variant-numeric:tabular-nums}
+.item{margin-bottom:10px;display:flex;gap:14px;flex-wrap:wrap}.item>div{flex:1 1 320px;min-width:0;overflow-wrap:anywhere}.item img{width:96px;height:96px;object-fit:cover;border-radius:8px}.item h3{margin:0;font-size:16px}.muted{color:var(--muted);font-size:14px}.item .row{margin:8px 0 0}
+#login{max-width:380px;margin:60px auto;display:grid;gap:12px}#msg{color:var(--accent);min-height:24px}[hidden]{display:none!important}
+</style></head><body>
+<form id="login"><h1>TUNISOUM · Administration</h1><label>Téléphone <input id="phone" type="tel" autocomplete="tel" style="width:100%"></label><button class="main" id="send" type="button">Recevoir un code</button>
+<label id="codeRow" hidden>Code reçu <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" style="width:100%"></label><button class="main" id="enter" hidden>Entrer</button></form>
+<header id="bar" hidden><h1>TUNISOUM</h1><nav id="nav"></nav><button id="out">Se déconnecter</button></header><main><p id="msg" role="status"></p><section id="view"></section></main>
+<script src="/admin/admin.js"></script></body></html>
