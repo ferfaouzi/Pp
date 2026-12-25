@@ -1,6 +1,6 @@
 # État au 25 décembre 2026 (1.2.0)
 
-**Le code est prêt pour un pilote. La mise en ligne n'est pas faite** : elle attend les comptes et les clés du propriétaire ([DEPLOYMENT.md](../DEPLOYMENT.md)). Tous les essais « serveur » ont été faits sur un Supabase local.
+**En ligne depuis le 25 décembre 2026, pour un pilote.** La base et le tableau de bord sont publiés et contrôlés de l'extérieur, sans compte. Les parcours complets ont été essayés sur un Supabase local, pas encore sur le service en ligne ni sur un vrai téléphone.
 
 ## Fait et essayé
 | Domaine | Preuve |
@@ -18,7 +18,7 @@
 | Reprise des données 1.0.0 et 1.1.0 | `MigrationTest` |
 
 ## Attend une action du propriétaire
-Mise en ligne, essai sur vrais téléphones, SMTP pour « mot de passe oublié », Firebase pour des notifications immédiates, recherche de marque, avis juridique (INPDP).
+Essai sur vrais téléphones, SMTP pour « mot de passe oublié », Firebase pour des notifications immédiates, recherche de marque, avis juridique (INPDP).
 
 ## Pas fait
 - Paiement en ligne et abonnements : il faut un contrat avec un prestataire.

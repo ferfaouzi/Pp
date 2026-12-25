@@ -1,6 +1,6 @@
 # Essais
 
-Dernier passage : 25 décembre 2026, version 1.2.0. « Exécuté » veut dire lancé réellement, avec le résultat donné. Rien de ce qui suit n'a été fait sur un projet Supabase en ligne : il n'existe pas encore.
+Dernier passage : 25 décembre 2026, version 1.2.0. « Exécuté » veut dire lancé réellement, avec le résultat donné. Sur le service en ligne, seul le contrôle de mise en ligne a été fait ; le reste l'a été sur un Supabase local.
 
 ## Exécutés
 
@@ -11,12 +11,13 @@ L'APK de l'émulateur différait de celui livré sur trois points : adresse loca
 | Règles d'accès de la base (`supabase/tests/1-rls`) | 11 sur 11 | Machine de développement et GitHub Actions |
 | Scénario à plusieurs personnes (`supabase/tests/2-scenario`) | 16 sur 16 | Les deux |
 | Tableau de bord dans Chromium, en français et en arabe (`admin-web/test`) | 7 sur 7 | Les deux |
+| Sauvegarde chiffrée de la base en ligne | Faite, 20 Ko, pas encore restaurée | GitHub Actions |
 | Sauvegarde chiffrée, remise à zéro, restauration, comparaison | Réussi | Les deux |
 | Application avec plusieurs téléphones simulés et un vrai Supabase local (`EndToEndTest`) | 16 sur 16 | Les deux |
 | Écrans, données, photos, thèmes, reprise des versions 1 et 2 | 49 sur 49 | Les deux |
 | Règles métier (`:domain`) | 32 sur 32 | Les deux |
 | Ancien serveur Ktor | 41 sur 41 | Développement et GitHub |
-| Contrôle de mise en ligne (`check_online.mjs`) | 25 sur 25 | Contre le Supabase local seulement |
+| Contrôle de mise en ligne (`check_online.mjs`) | 28 sur 28 | Service en ligne, depuis GitHub Actions |
 | Bibliothèques comparées à OSV | 215, aucune faille connue | GitHub Actions |
 | APK minifié (R8) relié au Supabase local, émulateur Android 9 : inscription, recherche, 400 DT, contre-offre à 450 DT reçue en direct, accord, fermeture, relecture hors connexion | Réussi | Développement |
 | Analyse statique Android | 0 erreur, 36 avertissements | Les deux |
