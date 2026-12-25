@@ -206,6 +206,7 @@ fun PriceBlock(l: Listing, modifier: Modifier = Modifier, big: Boolean = false) 
 @Composable
 private fun badges(l: Listing) { // au plus une information commerciale clé sur la photo
     when {
+        l.promoted -> Tag(stringResource(R.string.promoted), MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.onTertiary)
         l.kind != ListingKind.SELL -> Tag(stringResource(l.kind.label), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
         l.saleMode != SaleMode.RETAIL -> Tag(stringResource(l.saleMode.label), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
         l.condition?.isUsed == true -> Tag(stringResource(R.string.used), MaterialTheme.colorScheme.inverseSurface, MaterialTheme.colorScheme.inverseOnSurface)
@@ -248,7 +249,7 @@ fun ListingCard(l: Listing, favorite: Boolean, onClick: () -> Unit, onFavorite: 
 fun ListingLine(l: Listing, onClick: () -> Unit, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) =
     Surface(onClick, modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box { ListingImage(l, Modifier.size(104.dp).clip(MaterialTheme.shapes.medium)); if (l.isDemo) DemoTag(Modifier.padding(6.dp)) }
+            Box { ListingImage(l, Modifier.size(104.dp).clip(MaterialTheme.shapes.medium)); if (l.isDemo) DemoTag(Modifier.padding(6.dp)) else if (l.promoted) Tag(stringResource(R.string.promoted), MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.onTertiary, modifier = Modifier.padding(6.dp)) }
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(l.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(4.dp)); PriceBlock(l); Spacer(Modifier.height(3.dp)); Place(l)

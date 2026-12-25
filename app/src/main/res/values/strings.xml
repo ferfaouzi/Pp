@@ -43,7 +43,7 @@
     <string name="offline_banner">Hors ligne : données enregistrées sur ce téléphone</string>
     <string name="choose_language">Choisissez votre langue</string>
     <string name="choose_theme">Choisissez une ambiance</string>
-    <string name="onboarding_note">Cette première version fonctionne sur votre téléphone. Les annonces marquées DEMO sont des exemples : produits, prix et boutiques fictifs.</string>
+    <string name="onboarding_note">Les annonces marquées DEMO sont des exemples : produits, prix et boutiques fictifs. Vous pouvez les masquer dans les paramètres.</string>
     <string name="search_hint">Produit, marque, référence, service…</string>
     <string name="search_product">Chercher un produit</string>
     <string name="filters">Filtres</string>
@@ -136,7 +136,7 @@
     <string name="pickup_only">Retrait sur place</string>
     <string name="location">Lieu</string>
     <string name="listing_missing">Annonce introuvable</string>
-    <string name="listing_missing_body">Elle a été supprimée de ce téléphone.</string>
+    <string name="listing_missing_body">Elle a été supprimée ou n\'est plus en ligne.</string>
     <string name="contact">Contacter</string>
     <string name="negotiate">Négocier</string>
     <string name="book_consultation">Demander un créneau</string>
@@ -199,7 +199,7 @@
     <string name="conditions">Conditions</string>
     <string name="saving_vs_listed">Écart avec le prix affiché</string>
     <string name="save_offer">Enregistrer l\'offre</string>
-    <string name="messages_note">La messagerie en direct arrivera avec le serveur TUNISOUM. Pour l\'instant, vos offres sont suivies ici et envoyées par WhatsApp, SMS ou une autre application.</string>
+    <string name="messages_note">Le serveur TUNISOUM n\'est pas encore en service. Vos offres sont notées ici et envoyées par WhatsApp, SMS ou une autre application.</string>
     <string name="no_messages">Aucune négociation</string>
     <string name="no_messages_body">Ouvrez une annonce et touchez « Négocier » pour proposer votre prix.</string>
     <string name="negotiations">Négociations</string>

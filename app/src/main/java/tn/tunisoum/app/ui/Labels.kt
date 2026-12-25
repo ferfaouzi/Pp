@@ -12,9 +12,13 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import tn.tunisoum.app.R
 import tn.tunisoum.app.data.InquiryKind
+import tn.tunisoum.app.data.Outcome
 import tn.tunisoum.domain.*
 
 val LocalCatalog = staticCompositionLocalOf<Catalog> { error("Catalog missing") }
+
+/** Présence du serveur et du compte, pour que chaque écran dise la vérité sur ce qui est envoyé. */
+val LocalServer = compositionLocalOf { ServerState() }
 
 /** Conversion secondaire facultative ; renvoie null si l'option est coupée ou si aucun taux réel n'est connu. */
 val LocalSecondPrice = compositionLocalOf<(Long) -> String?> { { null } }
@@ -40,7 +44,35 @@ fun money(millimes: Long) = ltr(Money.format(millimes))
 @get:StringRes val SaleMode.label get() = when (this) {
     SaleMode.RETAIL -> R.string.sale_retail; SaleMode.WHOLESALE -> R.string.sale_wholesale; SaleMode.BOTH -> R.string.sale_both }
 @get:StringRes val ListingStatus.label get() = when (this) {
-    ListingStatus.DRAFT -> R.string.status_draft; ListingStatus.QUEUED -> R.string.status_queued; ListingStatus.SYNCED -> R.string.status_synced; ListingStatus.PAUSED -> R.string.status_paused }
+    ListingStatus.DRAFT -> R.string.status_draft; ListingStatus.QUEUED -> R.string.status_queued; ListingStatus.SYNCED -> R.string.status_synced; ListingStatus.PAUSED -> R.string.status_paused
+    ListingStatus.REVIEW -> R.string.status_review; ListingStatus.REJECTED -> R.string.status_rejected }
+@get:StringRes val OrderStatus.label get() = when (this) {
+    OrderStatus.PLACED -> R.string.order_placed; OrderStatus.CONFIRMED -> R.string.order_confirmed; OrderStatus.SHIPPED -> R.string.order_shipped
+    OrderStatus.RECEIVED -> R.string.order_received; OrderStatus.CANCELLED -> R.string.order_cancelled; OrderStatus.DISPUTED -> R.string.order_disputed }
+@get:StringRes val OrderAction.label get() = when (this) {
+    OrderAction.CONFIRM -> R.string.act_confirm; OrderAction.SHIP -> R.string.act_ship; OrderAction.RECEIVE -> R.string.act_receive; OrderAction.CANCEL -> R.string.act_cancel; OrderAction.DISPUTE -> R.string.act_dispute }
+@get:StringRes val ReportReason.label get() = when (this) {
+    ReportReason.SCAM -> R.string.r_scam; ReportReason.FORBIDDEN -> R.string.r_forbidden; ReportReason.COUNTERFEIT -> R.string.r_counterfeit
+    ReportReason.WRONG_PRICE -> R.string.r_wrong_price; ReportReason.OFFENSIVE -> R.string.r_offensive; ReportReason.OTHER -> R.string.r_other }
+@get:StringRes val AccountType.label get() = when (this) {
+    AccountType.INDIVIDUAL -> R.string.type_individual; AccountType.PROFESSIONAL -> R.string.type_professional; AccountType.COMPANY -> R.string.type_company }
+
+/** Chaque code d'erreur du serveur devient une phrase qui dit quoi faire. */
+@StringRes fun errorText(code: String): Int = when (code.substringBefore(':')) {
+    Outcome.OFFLINE -> R.string.err_offline; Outcome.NO_SERVER -> R.string.err_no_server; Outcome.SIGNED_OUT, "session_expired" -> R.string.need_account; "too_many_requests" -> R.string.err_too_many
+    "wrong_code" -> R.string.err_code; "sms_failed" -> R.string.err_sms; "sms_not_configured" -> R.string.err_sms_setup; "blocked" -> R.string.err_blocked; "blocked_user" -> R.string.chat_blocked
+    "already_negotiating" -> R.string.err_already_negotiating; "closed" -> R.string.err_closed; "not_your_turn" -> R.string.err_turn; "not_enough_stock" -> R.string.err_stock
+    "not_allowed", "not_accepted", "not_received", "already_reviewed", "too_many_offers", "own_listing", "buyer_only", "forbidden" -> R.string.err_not_allowed; "open_orders" -> R.string.err_open_orders; "reason_required" -> R.string.err_reason
+    "invalid_phone" -> R.string.issue_phone; "not_found" -> R.string.err_not_found; "removed" -> R.string.removed_explain; "not_owner" -> R.string.err_not_owner; "bad_image", "too_large", "photo_missing" -> R.string.err_photo
+    "invalid", "invalid_listing", "invalid_offer" -> if (code.endsWith(":media")) R.string.err_photo else R.string.err_invalid
+    else -> R.string.err_server }
+
+/** Raison donnée par le serveur : des codes connus, ou la phrase écrite par le modérateur. */
+@Composable fun statusNote(note: String): String {
+    val known = mapOf("ADVANCE_PAYMENT" to R.string.risk_advance, "OUTSIDE_LINK" to R.string.risk_link, "PIRACY" to R.string.risk_piracy, "PHONE_IN_TEXT" to R.string.risk_phone, "reported" to R.string.risk_reported)
+    val parts = note.split(',').map { it.trim() }
+    return if (parts.all { it in known }) parts.map { stringResource(known.getValue(it)) }.joinToString(if (lang() == "ar") "، " else ", ") else note
+}
 @get:StringRes val NegotiationStatus.label get() = when (this) {
     NegotiationStatus.PENDING -> R.string.neg_pending; NegotiationStatus.COUNTERED -> R.string.neg_countered; NegotiationStatus.ACCEPTED -> R.string.neg_accepted
     NegotiationStatus.REFUSED -> R.string.neg_refused; NegotiationStatus.EXPIRED -> R.string.neg_expired; NegotiationStatus.CANCELLED -> R.string.neg_cancelled }

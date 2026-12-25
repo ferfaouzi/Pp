@@ -10,8 +10,8 @@ enum class Condition { NEW, VERY_GOOD, GOOD, REFURBISHED, TO_REPAIR, FOR_PARTS;
 enum class PriceUnit { PIECE, KG, LITRE, METRE, CARTON, PALLET, HOUR, JOB }
 enum class ContactChannel { CALL, WHATSAPP, SMS }
 
-/** DRAFT : brouillon. QUEUED : prête, en attente du serveur. SYNCED : confirmée par le serveur. PAUSED : désactivée. */
-enum class ListingStatus { DRAFT, QUEUED, SYNCED, PAUSED }
+/** DRAFT : brouillon. QUEUED : prête, en attente du serveur. SYNCED : en ligne, confirmée par le serveur. PAUSED : désactivée. REVIEW : reçue, un modérateur la vérifie. REJECTED : refusée. */
+enum class ListingStatus { DRAFT, QUEUED, SYNCED, PAUSED, REVIEW, REJECTED }
 
 @Serializable
 data class MediaItem(
@@ -61,6 +61,11 @@ data class Listing(
     val updatedAt: Long = 0,
     val views: Int = 0,
     val wizardStep: Int = 0,
+    val sellerVerified: Boolean = false,
+    /** Mise en avant payée ou offerte : toujours signalée à l'acheteur. */
+    val promoted: Boolean = false,
+    /** Raison donnée par le serveur ou le modérateur. */
+    val statusNote: String = "",
 ) {
     val cover get() = media.firstOrNull { !it.video }
     val hasPrice get() = priceMillimes != null && (priceMode == PriceMode.FIXED || priceMode == PriceMode.NEGOTIABLE)

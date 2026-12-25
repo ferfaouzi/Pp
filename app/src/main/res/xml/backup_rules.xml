@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Les photos dépasseraient la limite de 25 Mo du nuage et feraient échouer toute la sauvegarde : elles ne passent que de téléphone à téléphone. La session de connexion n'est jamais sauvegardée. -->
 <full-backup-content>
-    <include domain="database" path="." />
-    <include domain="file" path="media/" />
-    <include domain="file" path="datastore/" />
+    <include domain="database" path="." requireFlags="clientSideEncryption" />
+    <include domain="file" path="media/" requireFlags="deviceToDeviceTransfer" />
+    <include domain="file" path="datastore/" requireFlags="clientSideEncryption" />
 </full-backup-content>

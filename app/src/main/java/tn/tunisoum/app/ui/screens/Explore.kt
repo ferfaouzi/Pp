@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -45,7 +46,7 @@ fun ExploreScreen(vm: BrowseViewModel, nav: Nav) {
     val favs by vm.favorites.collectAsStateWithLifecycle()
     val history by vm.history.collectAsStateWithLifecycle()
     val suggestions by vm.suggestions.collectAsStateWithLifecycle()
-    val compared by vm.compareIds.collectAsStateWithLifecycle()
+    val compared by vm.compareIds.collectAsStateWithLifecycle(); val feed by vm.feed.collectAsStateWithLifecycle()
     var mode by rememberSaveable { mutableStateOf(ViewMode.GRID) }
     var sheet by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
@@ -76,15 +77,20 @@ fun ExploreScreen(vm: BrowseViewModel, nav: Nav) {
             modes.forEach { (m, v) -> IconButton({ mode = m }) { Icon(v.first, stringResource(v.second), tint = if (m == mode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant) } }
         }
         val list = results
+        if (feed.loading) LinearProgressIndicator(Modifier.fillMaxWidth().height(3.dp))
+        feed.error?.let { Notice(stringResource(R.string.feed_failed), Modifier.padding(horizontal = 16.dp, vertical = 4.dp), NoticeTone.WARNING, Icons.Rounded.CloudOff) { TextButton({ vm.refresh() }) { Text(stringResource(R.string.retry)) } } }
+        val more: (@Composable () -> Unit)? = if (feed.next == null) null else ({ SecondaryButton(stringResource(R.string.load_more), { vm.loadMore() }, Modifier.fillMaxWidth(), enabled = !feed.loading) })
         Box(Modifier.weight(1f)) {
             when {
                 list == null -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
                 list.isEmpty() -> EmptyState(Icons.Rounded.SearchOff, stringResource(R.string.no_results), stringResource(R.string.no_results_body), Modifier.verticalScroll(rememberScrollState()), stringResource(R.string.publish_wanted), { nav.publish(kind = ListingKind.WANTED) })
                 mode == ViewMode.GRID -> LazyVerticalGrid(GridCells.Adaptive(160.dp), contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 96.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(list, key = { it.id }) { l -> ListingCard(l, l.id in favs, { vm.remember(filter.query); nav.listing(l.id) }, { vm.toggleFavorite(l) }) } }
-                mode == ViewMode.TABLE -> WholesaleTable(list) { nav.listing(it) }
+                    items(list, key = { it.id }) { l -> ListingCard(l, l.id in favs, { vm.remember(filter.query); nav.listing(l.id) }, { vm.toggleFavorite(l) }) }
+                    if (more != null) item(span = { GridItemSpan(maxLineSpan) }) { more() } }
+                mode == ViewMode.TABLE -> WholesaleTable(list, more) { nav.listing(it) }
                 else -> LazyColumn(contentPadding = PaddingValues(16.dp, 4.dp, 16.dp, 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(list, key = { it.id }) { l -> if (mode == ViewMode.LARGE) ListingCard(l, l.id in favs, { nav.listing(l.id) }, { vm.toggleFavorite(l) }, large = true) else ListingLine(l, { nav.listing(l.id) }) } }
+                    items(list, key = { it.id }) { l -> if (mode == ViewMode.LARGE) ListingCard(l, l.id in favs, { nav.listing(l.id) }, { vm.toggleFavorite(l) }, large = true) else ListingLine(l, { nav.listing(l.id) }) }
+                    if (more != null) item { more() } }
             }
             if (compared.isNotEmpty()) ExtendedFloatingActionButton(onClick = { nav.open("compare") }, modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp), icon = { Icon(Icons.Rounded.Compare, null) }, text = { Text(stringResource(R.string.compare_n, compared.size)) })
         }
@@ -94,7 +100,7 @@ fun ExploreScreen(vm: BrowseViewModel, nav: Nav) {
 
 /** Tableau professionnel : référence, stock et prix par palier, à faire défiler horizontalement. */
 @Composable
-private fun WholesaleTable(list: List<Listing>, onOpen: (String) -> Unit) {
+private fun WholesaleTable(list: List<Listing>, more: (@Composable () -> Unit)?, onOpen: (String) -> Unit) {
     val scroll = rememberScrollState()
     @Composable fun RowScope.cell(t: String, w: Int, bold: Boolean = false) = Text(t, Modifier.width(w.dp).padding(horizontal = 6.dp), style = MaterialTheme.typography.bodySmall, fontWeight = if (bold) FontWeight.Bold else null, maxLines = 2, overflow = TextOverflow.Ellipsis)
     LazyColumn(contentPadding = PaddingValues(bottom = 96.dp)) {
@@ -111,6 +117,7 @@ private fun WholesaleTable(list: List<Listing>, onOpen: (String) -> Unit) {
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
+        if (more != null) item { Box(Modifier.padding(16.dp)) { more() } }
     }
 }
 
@@ -148,13 +155,13 @@ private fun FilterSheet(initial: SearchFilter, onApply: (SearchFilter) -> Unit, 
 
 @Composable
 fun FavoritesScreen(vm: BrowseViewModel, nav: Nav) {
-    val all by vm.all.collectAsStateWithLifecycle(); val favs by vm.favorites.collectAsStateWithLifecycle()
-    val list = all.orEmpty().filter { it.id in favs }.sortedByDescending { favs[it.id]?.addedAt }
+    val list by vm.favoriteListings.collectAsStateWithLifecycle(); val favs by vm.favorites.collectAsStateWithLifecycle()
     AppScreen(stringResource(R.string.favorites), { nav.back() }) { pad ->
         if (list.isEmpty()) EmptyState(Icons.Rounded.FavoriteBorder, stringResource(R.string.no_favorites), stringResource(R.string.no_favorites_body), Modifier.padding(pad))
         else LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(list, key = { it.id }) { l -> Column {
                 ListingLine(l, { nav.listing(l.id) }, trailing = { FavoriteButton(true, { vm.toggleFavorite(l) }) })
+                if (!l.isPublic && !l.isMine) Notice(stringResource(R.string.gone), Modifier.padding(top = 6.dp))
                 val before = favs[l.id]?.priceWhenAdded; val now = l.priceMillimes
                 if (before != null && now != null && now < before) Notice(stringResource(R.string.price_dropped, money(before - now)), Modifier.padding(top = 6.dp), NoticeTone.WARNING, Icons.AutoMirrored.Rounded.TrendingDown)
             } }

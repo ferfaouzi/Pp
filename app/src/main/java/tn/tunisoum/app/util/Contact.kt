@@ -20,5 +20,10 @@ object Contact {
         return c.launch(Intent.createChooser(i, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
     }
 
+    fun shareFile(c: Context, f: java.io.File): Boolean {
+        val uri = androidx.core.content.FileProvider.getUriForFile(c, "${c.packageName}.files", f)
+        return c.launch(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("application/json").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = android.content.ClipData.newRawUri("", uri) }, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    }
+
     private fun Context.launch(i: Intent): Boolean = try { startActivity(i); true } catch (e: ActivityNotFoundException) { false }
 }

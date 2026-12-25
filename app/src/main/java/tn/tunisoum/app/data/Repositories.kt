@@ -30,7 +30,7 @@ class CatalogRepository @Inject constructor(@ApplicationContext context: Context
 @Singleton
 class ListingRepository @Inject constructor(
     private val dao: ListingDao, private val sync: SyncDao, settings: SettingsRepository, private val media: MediaRepository,
-    private val clock: Clock, private val scheduler: SyncScheduler,
+    private val clock: Clock, private val scheduler: SyncScheduler, private val backend: Backend,
 ) {
     /** Tout ce que l'utilisateur peut voir, annonces DEMO comprises si elles sont activées. */
     val visible: Flow<List<Listing>> = combine(dao.observeAll(), settings.settings.map { it.showDemo }.distinctUntilChanged()) { rows, demo ->
@@ -38,17 +38,28 @@ class ListingRepository @Inject constructor(
     }.flowOn(Dispatchers.Default)
     val mine: Flow<List<Listing>> = dao.observeAll().map { rows -> rows.map { it.listing }.filter { it.isMine }.sortedByDescending { it.updatedAt } }
     val favorites: Flow<List<FavoriteRow>> = dao.observeFavorites()
-    val pendingSync: Flow<Int> = sync.observeCount()
+    /** Un favori reste dans la liste même si l'annonce n'est plus en ligne. */
+    val favoriteListings: Flow<List<Listing>> = combine(dao.observeAll(), favorites) { rows, f -> val at = f.associate { it.listingId to it.addedAt }; rows.map { it.listing }.filter { it.id in at }.sortedByDescending { at[it.id] } }.flowOn(Dispatchers.Default)
+    val pendingSync: Flow<Int> = sync.observe().map { ops -> ops.count { !it.rejected } }
+    /** Annonces dont l'envoi a été refusé, avec le code d'erreur du serveur. */
+    val refused: Flow<Map<String, String>> = sync.observe().map { ops -> ops.filter { it.rejected }.associate { it.listingId to it.lastError.orEmpty() } }
 
     fun observe(id: String): Flow<Listing?> = dao.observe(id).map { it?.listing }
     suspend fun get(id: String): Listing? = dao.get(id)?.listing
-    suspend fun addView(id: String) = dao.addView(id)
 
     fun newDraft(kind: ListingKind = ListingKind.SELL): Listing = clock.millis().let { now ->
         Listing(id = UUID.randomUUID().toString(), kind = kind, isMine = true, createdAt = now, updatedAt = now)
     }
 
     suspend fun saveDraft(l: Listing) = dao.upsert(ListingRow(l.copy(updatedAt = clock.millis(), isMine = true, isDemo = false)))
+
+    /** Modification d'une annonce publiée : gardée à part jusqu'à la confirmation. */
+    suspend fun edit(id: String): Listing? = dao.edit(id)?.listing
+    suspend fun saveEdit(l: Listing) = dao.saveEdit(ListingEditRow(l))
+    suspend fun discardEdit(id: String) {
+        val edit = dao.edit(id)?.listing ?: return; dao.deleteEdit(id)
+        val kept = dao.get(id)?.listing?.media.orEmpty().map { it.id }.toSet(); deleteFiles(edit.media.filter { it.id !in kept })
+    }
 
     /** Enregistre l'annonce et la met en file d'attente. Elle ne devient « en ligne » qu'après confirmation du serveur. */
     suspend fun publish(l: Listing): List<ListingIssue> {
@@ -61,27 +72,81 @@ class ListingRepository @Inject constructor(
         )
         val issues = ListingValidator.validate(clean)
         if (issues.isNotEmpty()) return issues
-        val now = clock.millis()
-        dao.upsert(ListingRow(clean.copy(status = ListingStatus.QUEUED, isMine = true, isDemo = false, updatedAt = now, wizardStep = 0)))
+        val old = dao.get(l.id)
+        // Toujours plus récent que la version précédente, même si l'horloge du téléphone a reculé.
+        val now = maxOf(clock.millis(), (old?.listing?.updatedAt ?: 0) + if (old?.onServer == true) 1 else 0)
+        dao.upsert(ListingRow(clean.copy(status = ListingStatus.QUEUED, statusNote = "", isMine = true, isDemo = false, updatedAt = now, wizardStep = 0), onServer = old?.onServer ?: false))
+        dao.deleteEdit(l.id)
+        deleteFiles(old?.listing?.media.orEmpty().filter { o -> clean.media.none { it.id == o.id } })
         sync.deleteFor(l.id)
-        sync.upsert(SyncOpRow(SyncPolicy.idempotencyKey(l.id, now), l.id, now, createdAt = now))
-        scheduler.schedule()
+        enqueue(SyncOpType.PUBLISH, l.id, now)
+        return emptyList()
+    }
+    private suspend fun enqueue(type: SyncOpType, id: String, version: Long) { sync.upsert(SyncOpRow(SyncPolicy.key(type, id, version), id, version, createdAt = clock.millis(), type = type)); scheduler.schedule() }
+
+    /** Renvoie ce qui empêche la remise en ligne ; vide si tout va bien. */
+    suspend fun setPaused(l: Listing, paused: Boolean): List<ListingIssue> {
+        if (!paused) return publish(l)
+        val sent = isSent(l.id); sync.deleteFor(l.id); dao.setStatus(l.id, ListingStatus.PAUSED)
+        if (sent) enqueue(SyncOpType.PAUSE, l.id, clock.millis())
         return emptyList()
     }
 
-    suspend fun setPaused(l: Listing, paused: Boolean) {
-        if (paused) { dao.setStatus(l.id, ListingStatus.PAUSED); sync.deleteFor(l.id) } else publish(l)
-    }
-
     suspend fun delete(l: Listing) {
-        dao.delete(l.id); dao.removeFavorite(l.id); sync.deleteFor(l.id)
-        l.media.forEach { media.delete(it) }
+        val sent = isSent(l.id); val edit = dao.edit(l.id)?.listing
+        dao.delete(l.id); dao.deleteEdit(l.id); dao.removeFavorite(l.id); sync.deleteFor(l.id)
+        if (sent) enqueue(SyncOpType.DELETE, l.id, clock.millis())
+        deleteFiles(l.media + edit?.media.orEmpty())
     }
+    /** Un envoi commencé a pu aboutir sans que la réponse revienne : dans le doute, le serveur est prévenu. */
+    private suspend fun isSent(id: String) = dao.get(id)?.onServer == true || sync.of(id).any { it.attempts > 0 }
+    private suspend fun deleteFiles(items: List<MediaItem>) = withContext(Dispatchers.IO) { items.forEach(media::delete) }
+
+    suspend fun retry(id: String) { sync.retry(id); scheduler.schedule() }
 
     suspend fun toggleFavorite(l: Listing) {
         if (dao.favorite(l.id) != null) dao.removeFavorite(l.id) else dao.addFavorite(FavoriteRow(l.id, clock.millis(), l.priceMillimes))
     }
+
+    // --- Annonces des autres : le serveur remplit le cache, les écrans lisent toujours le cache.
+    /** Renvoie la position de la page suivante, ou null. */
+    suspend fun search(f: SearchFilter, seller: String? = null, offset: Int = 0): Outcome<Int?> {
+        val q = buildMap {
+            fun put(k: String, v: Any?) { if (v != null && v != "") this[k] = v.toString() }; fun flag(k: String, v: Boolean) { if (v) this[k] = "1" }
+            put("q", f.query.trim()); put("category", f.categoryId); put("subcategory", f.subcategoryId); put("governorate", f.governorate); put("min", f.minMillimes); put("max", f.maxMillimes); put("seller", seller)
+            put("condition", f.condition.name); put("sort", f.sort.name); put("offset", offset); flag("wholesale", f.wholesaleOnly); flag("free", f.freeOnly); flag("negotiable", f.negotiableOnly); flag("delivery", f.deliveryOnly); flag("warranty", f.warrantyOnly); flag("promo", f.promoOnly)
+        }
+        return backend.call { search(f.kinds.map { it.name }, q) }.onOk { store(it.items) }.map { it.next }
+    }
+    private suspend fun store(items: List<RemoteListing>) {
+        val base = backend.currentUrl(); val me = backend.signedIn()?.userId; val now = clock.millis()
+        dao.upsertAll(items.filter { it.sellerId != me && dao.get(it.listing.id)?.listing?.isMine != true }.map { ListingRow(it.toLocal(base), onServer = true, seenAt = now) })
+        dao.trimCache(now - TimeUnit.DAYS.toMillis(30), 1500)
+    }
+    /** Met à jour une annonce ouverte. Retirée du serveur, elle quitte la recherche mais reste lisible dans les favoris. */
+    suspend fun refresh(id: String): Outcome<Unit> {
+        val row = dao.get(id); if (row != null && (row.listing.isDemo || row.listing.isMine)) return Outcome.Ok(Unit)
+        return when (val r = backend.call { listing(id) }) {
+            is Outcome.Ok -> { if (r.value.sellerId != backend.signedIn()?.userId) store(listOf(r.value)); Outcome.Ok(Unit) }
+            is Outcome.Failed -> { if (r.http == 404 && row != null) dao.setStatus(id, ListingStatus.PAUSED); r }
+        }
+    }
+    suspend fun contact(id: String) = backend.call { contact(id) }
+    suspend fun forgetSeller(id: String) = dao.deleteSeller(id)
+
+    /** Au démarrage : retire du stockage ce que plus rien n'utilise, et répare les photos perdues par une restauration. */
+    suspend fun housekeeping(chat: ChatDao) {
+        val uploads = sync.uploads().associate { it.localId to it.remoteId }; val base = backend.currentUrl()
+        val broken = withContext(Dispatchers.IO) { dao.mine().filter { r -> r.listing.media.any(media::missing) } }
+        broken.forEach { r -> dao.upsert(r.copy(listing = r.listing.copy(media = r.listing.media.mapNotNull { m -> if (!media.missing(m)) m else uploads[m.id]?.takeIf { base.isNotEmpty() }?.let { remoteMedia(base, it) } }))) }
+        val used = (dao.mine().flatMap { it.listing.media } + dao.edits().flatMap { it.listing.media }).flatMap { listOf(it.hd, it.medium, it.thumb) } + chat.localPhotos()
+        media.cleanup(used.toSet())
+    }
 }
+
+fun remoteMedia(base: String, id: String) = MediaItem(id, "$base/media/$id/hd.jpg", "$base/media/$id/m.jpg", "$base/media/$id/t.jpg")
+fun RemoteListing.toLocal(base: String) = listing.toListing().copy(media = listing.media.map { remoteMedia(base, it) }, sellerId = sellerId, sellerVerified = sellerVerified, promoted = promoted, statusNote = moderationNote,
+    status = SyncPolicy.status(moderation, paused), createdAt = createdAt, updatedAt = updatedAt)
 
 @Serializable
 data class RatesResponse(
@@ -151,28 +216,6 @@ class PriceRadarRepository @Inject constructor(private val listings: ListingRepo
     suspend fun clearImported() = dao.deleteExternal(demo = false)
 }
 
-@Singleton
-class TradeRepository @Inject constructor(private val dao: TradeDao, private val clock: Clock) {
-    val negotiations: Flow<List<Negotiation>> = dao.observeNegotiations().map { r -> r.map { NegotiationEngine.effective(it.negotiation, clock.millis()) } }
-    val inquiries: Flow<List<InquiryRow>> = dao.observeInquiries()
-    fun observe(id: String): Flow<Negotiation?> = dao.observeNegotiation(id).map { r -> r?.let { NegotiationEngine.effective(it.negotiation, clock.millis()) } }
-
-    suspend fun start(l: Listing, quantity: Int, unit: Long, conditions: String): NegotiationResult =
-        store(NegotiationEngine.start(UUID.randomUUID().toString(), l, quantity, unit, conditions, clock.millis()).let {
-            if (it is NegotiationResult.Ok && l.isMine) NegotiationResult.Ok(it.negotiation.copy(iAm = Party.SELLER)) else it
-        })
-    suspend fun counter(n: Negotiation, by: Party, quantity: Int, unit: Long, conditions: String) = store(NegotiationEngine.counter(n, by, quantity, unit, conditions, clock.millis()))
-    suspend fun accept(n: Negotiation, by: Party) = store(NegotiationEngine.accept(n, by, confirmed = true, now = clock.millis()))
-    suspend fun refuse(n: Negotiation, by: Party) = store(NegotiationEngine.refuse(n, by, clock.millis()))
-    suspend fun cancel(n: Negotiation) = store(NegotiationEngine.cancel(n, clock.millis()))
-    suspend fun delete(n: Negotiation) = dao.deleteNegotiation(n.id)
-    private suspend fun store(r: NegotiationResult): NegotiationResult { if (r is NegotiationResult.Ok) dao.upsert(NegotiationRow(r.negotiation)); return r }
-
-    suspend fun recordInquiry(l: Listing, kind: InquiryKind, message: String) =
-        dao.insert(InquiryRow(UUID.randomUUID().toString(), l.id, l.title, kind, message.trim(), clock.millis()))
-    suspend fun deleteInquiry(id: String) = dao.deleteInquiry(id)
-}
-
 /** Sélection du comparateur : quatre produits au maximum, gardée pendant la session. */
 @Singleton
 class CompareStore @Inject constructor() {
@@ -185,13 +228,4 @@ class CompareStore @Inject constructor() {
     }
     fun clear() { _ids.value = emptyList() }
     companion object { const val MAX = 4 }
-}
-
-class SyncScheduler @Inject constructor(@ApplicationContext private val context: Context) {
-    fun schedule() {
-        val req = OneTimeWorkRequestBuilder<SyncWorker>()
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
-            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS).build()
-        WorkManager.getInstance(context).enqueueUniqueWork("listing-sync", ExistingWorkPolicy.APPEND_OR_REPLACE, req)
-    }
 }

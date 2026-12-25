@@ -29,7 +29,10 @@ class RepositoryTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val clock = Clock.fixed(Instant.parse("2026-12-24T12:00:00Z"), ZoneOffset.UTC)
     private lateinit var db: AppDatabase; private lateinit var settings: SettingsRepository; private lateinit var repo: ListingRepository
+    private lateinit var session: SessionStore; private lateinit var backend: Backend; private lateinit var engine: SyncEngine; private lateinit var trade: TradeRepository
     private val server = MockWebServer()
+    /** Le coffre Android Keystore n'existe pas dans Robolectric ; il est vérifié à part sur un appareil. */
+    private object PlainBox : SecretBox { override fun seal(plain: ByteArray) = plain.reversedArray(); override fun open(sealed: ByteArray) = sealed.reversedArray() }
     /** DataStore refuse deux instances sur le même fichier : sur un vrai appareil, les tests partagent le processus. */
     private companion object { var shared: SettingsRepository? = null }
 
@@ -37,20 +40,35 @@ class RepositoryTest {
         WorkManagerTestInitHelper.initializeTestWorkManager(context)
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java).allowMainThreadQueries().build()
         settings = shared ?: SettingsRepository(context).also { shared = it }
-        runBlocking { settings.setShowDemo(true) }
-        repo = ListingRepository(db.listings(), db.sync(), settings, MediaRepository(context), clock, SyncScheduler(context))
+        runBlocking { settings.setShowDemo(true); settings.setTestServer("") }
+        val scheduler = SyncScheduler(context); val media = MediaRepository(context)
+        session = SessionStore(context, PlainBox).also { it.clear() }; backend = Backend(session, settings); trade = TradeRepository(db.trade(), clock, backend)
+        repo = ListingRepository(db.listings(), db.sync(), settings, media, clock, scheduler, backend)
+        val chat = ChatRepository(db.chat(), backend, media, clock, scheduler)
+        engine = SyncEngine(db.sync(), db.listings(), backend, chat, trade, AccountRepository(context, backend, session, settings, db.listings(), db.sync(), db.trade(), db.chat(), scheduler), settings)
         server.start()
     }
     @After fun tearDown() { db.close(); server.shutdown() }
 
     private fun valid() = repo.newDraft().copy(title = "Moteur électrique 2,2 kW", categoryId = "electricity", priceMillimes = 500_000, governorate = "sfax", sellerName = "Test", phone = "20 123 456",
         brand = "Nova", model = "M1", condition = Condition.GOOD, saleMode = SaleMode.BOTH, tiers = listOf(PriceTier(10, 450_000)), attributes = mapOf("power" to "2,2 kW"))
-    private fun runSync(gateway: RemoteGateway) = runBlocking {
+    private fun runSync() = runBlocking {
         TestListenableWorkerBuilder<SyncWorker>(context).setWorkerFactory(object : WorkerFactory() {
-            override fun createWorker(c: Context, name: String, p: WorkerParameters): ListenableWorker = SyncWorker(c, p, db.sync(), db.listings(), gateway)
+            override fun createWorker(c: Context, name: String, p: WorkerParameters): ListenableWorker = SyncWorker(c, p, engine, backend)
         }).build().doWork()
     }
-    private fun gateway() = HttpGateway(AppModule.retrofit(server.url("/").toString()).create(ListingApi::class.java))
+    private suspend fun connect(signedIn: Boolean = true) { server.dispatcher = dispatcher; val url = server.url("/").toString().trimEnd('/'); settings.setTestServer(url); if (signedIn) session.save(Session(url, "me", "+21620123456", "jeton", "renouveler", Long.MAX_VALUE)) }
+    /** Réponses aux écritures, dans l'ordre. Les lectures répondent toujours : aucun événement, rien à lire. */
+    private val answers = java.util.concurrent.LinkedBlockingQueue<MockResponse>(); private val writes = java.util.concurrent.LinkedBlockingQueue<okhttp3.mockwebserver.RecordedRequest>()
+    private fun answer(code: Int, body: String = "") { answers += MockResponse().setResponseCode(code).setBody(body) }
+    private fun nextWrite() = checkNotNull(writes.poll()) { "aucun envoi" }
+    private val dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+        override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+            if (request.method == "GET") return if (request.path!!.startsWith("/api/v1/events")) MockResponse().setBody("""{"events":[],"last":0}""") else MockResponse().setResponseCode(404)
+            writes += request; return answers.poll() ?: MockResponse().setResponseCode(500)
+        }
+    }
+    private fun accepted(l: Listing, moderation: Moderation = Moderation.APPROVED, note: String = "") = AppModule.json.encodeToString(RemoteListing(ListingPayload.of(l, 1, emptyList()), "me", false, moderation, note, createdAt = 1, updatedAt = 1))
 
     @Test fun draftSurvivesAndIsNotVisibleToBuyers() = runBlocking {
         val d = valid().copy(wizardStep = 4); repo.saveDraft(d)
@@ -64,24 +82,62 @@ class RepositoryTest {
 
     @Test fun withoutServerTheListingStaysQueued() = runBlocking {
         val l = valid(); assertTrue(repo.publish(l).isEmpty())
-        assertEquals(ListenableWorker.Result.success(), runSync(HttpGateway(null)))
+        assertEquals(ListenableWorker.Result.success(), runSync())
         val saved = repo.get(l.id)!!
         assertEquals(ListingStatus.QUEUED, saved.status); assertEquals("+21620123456", saved.phone); assertEquals(1, repo.pendingSync.first())
     }
 
-    @Test fun serverConfirmationMarksItOnlineWithIdempotencyKey() = runBlocking {
-        val l = valid(); repo.publish(l); server.enqueue(MockResponse().setResponseCode(201).setBody("{}"))
-        assertEquals(ListenableWorker.Result.success(), runSync(gateway()))
-        assertEquals(ListingStatus.SYNCED, repo.get(l.id)!!.status); assertEquals(0, repo.pendingSync.first())
-        val r = server.takeRequest(); assertEquals("/api/v1/listings/${l.id}", r.path); assertEquals("${l.id}:${clock.millis()}", r.getHeader("Idempotency-Key"))
-        assertFalse("le numéro ne part pas tant que l'API d'authentification n'existe pas", r.body.readUtf8().contains("20123456"))
+    @Test fun withoutAccountNothingIsSent() = runBlocking {
+        connect(signedIn = false); val l = valid(); repo.publish(l); assertEquals(ListenableWorker.Result.success(), runSync())
+        assertEquals(0, server.requestCount); assertEquals(ListingStatus.QUEUED, repo.get(l.id)!!.status); assertEquals(1, repo.pendingSync.first())
     }
 
+    @Test fun serverConfirmationMarksItOnline() = runBlocking {
+        connect(); val l = valid(); repo.publish(l); answer(200, accepted(l))
+        assertEquals(ListenableWorker.Result.success(), runSync()); assertEquals(ListingStatus.SYNCED, repo.get(l.id)!!.status); assertEquals(0, repo.pendingSync.first())
+        val r = nextWrite(); assertEquals("/api/v1/listings/${l.id}", r.path); assertEquals("PUT", r.method); assertEquals("Bearer jeton", r.getHeader("Authorization"))
+    }
+
+    @Test fun listingUnderReviewIsNotCalledOnline() = runBlocking { connect(); val l = valid(); repo.publish(l); answer(200, accepted(l, Moderation.PENDING, "ADVANCE_PAYMENT")); runSync()
+        repo.get(l.id)!!.let { assertEquals(ListingStatus.REVIEW, it.status); assertEquals("ADVANCE_PAYMENT", it.statusNote); assertFalse(it.isPublic) } }
+
     @Test fun serverErrorIsRetriedNeverConfirmed() = runBlocking {
-        val l = valid(); repo.publish(l); server.enqueue(MockResponse().setResponseCode(503))
-        assertEquals(ListenableWorker.Result.retry(), runSync(gateway()))
+        connect(); val l = valid(); repo.publish(l); answer(503)
+        assertEquals(ListenableWorker.Result.retry(), runSync())
         assertEquals(ListingStatus.QUEUED, repo.get(l.id)!!.status); assertEquals(1, db.sync().pending().single().attempts)
     }
+
+    @Test fun conflictIsARefusalTheUserSeesAndCanRetry() = runBlocking {
+        connect(); val l = valid(); repo.publish(l); answer(409, """{"error":"not_allowed"}"""); runSync()
+        assertEquals(ListingStatus.QUEUED, repo.get(l.id)!!.status); assertEquals(mapOf(l.id to "not_allowed"), repo.refused.first()); assertEquals(0, repo.pendingSync.first())
+        runSync(); assertEquals("une annonce refusée n'est pas renvoyée en boucle", 1, writes.size)
+        repo.retry(l.id); assertEquals(1, repo.pendingSync.first()); answer(200, accepted(l)); runSync(); assertEquals(ListingStatus.SYNCED, repo.get(l.id)!!.status); assertTrue(repo.refused.first().isEmpty())
+    }
+
+    @Test fun pauseAndDeletionAreToldToTheServer() = runBlocking {
+        connect(); val l = valid(); repo.publish(l); answer(200, accepted(l)); runSync(); nextWrite()
+        repo.setPaused(repo.get(l.id)!!, true); answer(204); runSync(); nextWrite().let { assertEquals("/api/v1/listings/${l.id}/paused", it.path); assertTrue(it.body.readUtf8().contains("true")) }
+        repo.delete(repo.get(l.id)!!); answer(503); assertEquals(ListenableWorker.Result.retry(), runSync()); nextWrite()
+        answer(204); runSync(); nextWrite().let { assertEquals("DELETE", it.method); assertEquals("/api/v1/listings/${l.id}", it.path) }; assertEquals(0, repo.pendingSync.first())
+    }
+
+    @Test fun neverSentListingIsDeletedWithoutCallingTheServer() = runBlocking { connect(); val l = valid(); repo.publish(l); repo.delete(repo.get(l.id)!!); assertEquals(0, repo.pendingSync.first()) }
+
+    @Test fun resumingAnIncompleteListingSaysWhy() = runBlocking { val l = valid(); repo.publish(l); val p = repo.get(l.id)!!; repo.setPaused(p, true); assertEquals(listOf(ListingIssue.NAME_MISSING), repo.setPaused(p.copy(sellerName = "", status = ListingStatus.PAUSED), false)); assertEquals(ListingStatus.PAUSED, repo.get(l.id)!!.status) }
+
+    @Test fun editingAPublishedListingIsKeptApartUntilConfirmed() = runBlocking {
+        val l = valid(); repo.publish(l); val live = repo.get(l.id)!!; repo.saveEdit(live.copy(title = "Titre en cours de modification"))
+        assertEquals(l.title, repo.get(l.id)!!.title); assertEquals("Titre en cours de modification", repo.edit(l.id)!!.title)
+        repo.publish(repo.edit(l.id)!!); assertEquals("Titre en cours de modification", repo.get(l.id)!!.title); assertNull(repo.edit(l.id))
+        repo.saveEdit(live); repo.discardEdit(l.id); assertNull(repo.edit(l.id))
+    }
+
+    @Test fun session_isRestoredAndUnreadableFileMeansSignedOut() { val s = Session("https://a.tn", "u", "+216", "a", "r", 1); session.save(s); assertEquals(s, SessionStore(context, PlainBox).current)
+        java.io.File(context.noBackupFilesDir, "session").writeText("abîmé"); assertNull(SessionStore(context, PlainBox).current); session.clear(); assertNull(SessionStore(context, PlainBox).current) }
+
+    @Test fun publishedVersionOnlyTalksHttps() { listOf("http://192.168.1.10:8080", "https://a.tn", "").forEach { assertTrue(it, Backend.validTestServer(it)) }; listOf("ftp://a", "javascript:x", "http://a b", "https://a.tn/x?y").forEach { assertFalse(it, Backend.validTestServer(it)) } }
+
+    @Test fun notificationsOnlyOpenOurOwnScreens() { val id = "00000000-0000-0000-0000-000000000001"; assertEquals("order/$id", Notifications.route("order/$id")); listOf(null, "publish?id=$id", "order/../settings", "https://x", "order/$id/x").forEach { assertNull(it, Notifications.route(it)) } }
 
     @Test fun republishingKeepsOneOperation() = runBlocking { val l = valid(); repo.publish(l); repo.publish(l.copy(title = "Moteur électrique modifié")); assertEquals(1, repo.pendingSync.first()) }
 
@@ -133,10 +189,9 @@ class RepositoryTest {
     }
 
     @Test fun negotiationIsStoredWithRole() = runBlocking {
-        val trade = TradeRepository(db.trade(), clock); val l = valid(); repo.publish(l)
-        val n = (trade.start(repo.get(l.id)!!, 10, 440_000, "Livraison") as NegotiationResult.Ok).negotiation
-        assertEquals(Party.SELLER, n.iAm); assertEquals(450_000L, n.initialUnitMillimes); trade.accept(n, Party.SELLER)
-        assertEquals(NegotiationStatus.ACCEPTED, trade.observe(n.id).first()!!.status)
+        val l = valid(); repo.publish(l); val id = (trade.start(repo.get(l.id)!!, 10, 440_000, "Livraison") as Outcome.Ok).value; val row = trade.observe(id).first()!!; val n = row.negotiation
+        assertFalse("sans serveur, c'est un carnet personnel", row.remote); assertEquals(Party.SELLER, n.iAm); assertEquals(450_000L, n.initialUnitMillimes); trade.accept(row, Party.SELLER)
+        assertEquals(NegotiationStatus.ACCEPTED, trade.observe(id).first()!!.negotiation.status)
     }
 
     @Test fun favoriteRemembersPrice() = runBlocking { val l = valid(); repo.publish(l); repo.toggleFavorite(repo.get(l.id)!!); assertEquals(500_000L, repo.favorites.first().single().priceWhenAdded); repo.toggleFavorite(l); assertTrue(repo.favorites.first().isEmpty()) }

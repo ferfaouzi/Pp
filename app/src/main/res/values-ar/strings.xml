@@ -41,7 +41,7 @@
     <string name="offline_banner">دون اتصال: بيانات محفوظة على هذا الهاتف</string>
     <string name="choose_language">اختر لغتك</string>
     <string name="choose_theme">اختر المظهر</string>
-    <string name="onboarding_note">هذه النسخة الأولى تعمل على هاتفك. الإعلانات التي تحمل علامة «تجريبي» أمثلة فقط: السلع والأسعار والمحلات خيالية.</string>
+    <string name="onboarding_note">الإعلانات التي تحمل علامة DEMO أمثلة: منتجات وأسعار ومتاجر خيالية. يمكنك إخفاؤها من الإعدادات.</string>
     <string name="search_hint">سلعة، ماركة، مرجع، خدمة…</string>
     <string name="search_product">ابحث عن سلعة</string>
     <string name="filters">تصفية</string>
@@ -134,7 +134,7 @@
     <string name="pickup_only">الاستلام على عين المكان</string>
     <string name="location">المكان</string>
     <string name="listing_missing">الإعلان غير موجود</string>
-    <string name="listing_missing_body">تم حذفه من هذا الهاتف.</string>
+    <string name="listing_missing_body">حُذف أو لم يعد منشورا.</string>
     <string name="contact">اتصل</string>
     <string name="negotiate">فاوض</string>
     <string name="book_consultation">اطلب موعدا</string>
@@ -197,7 +197,7 @@
     <string name="conditions">الشروط</string>
     <string name="saving_vs_listed">الفرق مع السعر المعلن</string>
     <string name="save_offer">حفظ العرض</string>
-    <string name="messages_note">المراسلة المباشرة ستتوفر مع خادم TUNISOUM. حاليا تتابع عروضك هنا وترسلها عبر واتساب أو SMS أو تطبيق آخر.</string>
+    <string name="messages_note">خادم TUNISOUM غير متوفر بعد. تُسجل عروضك هنا وتُرسل عبر واتساب أو رسالة قصيرة أو تطبيق آخر.</string>
     <string name="no_messages">لا توجد مفاوضات</string>
     <string name="no_messages_body">افتح إعلانا والمس «فاوض» لاقتراح سعرك.</string>
     <string name="negotiations">المفاوضات</string>

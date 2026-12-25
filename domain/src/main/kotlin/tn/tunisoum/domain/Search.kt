@@ -36,7 +36,7 @@ data class SearchFilter(
     val sort: SortBy = SortBy.RELEVANCE,
 ) {
     enum class ConditionFilter { ANY, NEW, USED }
-    val activeCount get() = listOf(categoryId != null, governorate != null, minMillimes != null, maxMillimes != null,
+    val activeCount get() = listOf(categoryId != null, subcategoryId != null, governorate != null, minMillimes != null, maxMillimes != null,
         condition != ConditionFilter.ANY, wholesaleOnly, freeOnly, negotiableOnly, deliveryOnly, warrantyOnly, promoOnly).count { it }
 }
 

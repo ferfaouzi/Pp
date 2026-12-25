@@ -1,19 +1,50 @@
 package tn.tunisoum.app.data
 
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.Json
 import tn.tunisoum.domain.*
 import java.math.BigDecimal
 
 @Entity(tableName = "listings", primaryKeys = ["id"], indices = [Index("status"), Index("categoryId"), Index("createdAt")])
-data class ListingRow(@Embedded val listing: Listing)
+data class ListingRow(@Embedded val listing: Listing,
+    /** Le serveur connaît cette annonce : la supprimer ou la mettre en pause doit lui être dit. */
+    val onServer: Boolean = false,
+    /** Dernière fois que le serveur l'a montrée ; sert à vider le cache. */
+    val seenAt: Long = 0)
+
+/** Modification en cours d'une annonce déjà publiée. L'annonce visible ne change qu'à la confirmation. */
+@Entity(tableName = "listing_edits", primaryKeys = ["id"])
+data class ListingEditRow(@Embedded val listing: Listing)
+
+/** Photo locale déjà reçue par le serveur : elle n'est pas renvoyée. */
+@Entity(tableName = "uploads")
+data class UploadRow(@PrimaryKey val localId: String, val remoteId: String)
 
 @Entity(tableName = "favorites")
 data class FavoriteRow(@PrimaryKey val listingId: String, val addedAt: Long, val priceWhenAdded: Long?)
 
 @Entity(tableName = "negotiations", primaryKeys = ["id"], indices = [Index("listingId")])
-data class NegotiationRow(@Embedded val negotiation: Negotiation)
+data class NegotiationRow(@Embedded val negotiation: Negotiation,
+    /** Vrai : les deux personnes négocient par le serveur. Faux : carnet personnel tenu sur ce téléphone. */
+    val remote: Boolean = false, val peerId: String = "", val peerName: String = "", val orderId: String? = null)
+
+@Entity(tableName = "orders")
+data class OrderRow(@PrimaryKey val id: String, val updatedAt: Long, @ColumnInfo(name = "json") val order: Order)
+
+@Entity(tableName = "conversations")
+data class ConversationRow(@PrimaryKey val id: String, val lastAt: Long, @ColumnInfo(name = "json") val conversation: Conversation,
+    /** Tous les messages jusqu'à ce numéro sont dans le téléphone. */
+    val syncedTo: Long = 0)
+
+enum class MessageState { SENT, PENDING, FAILED }
+/** Un message écrit hors connexion attend ici ; son identifiant évite tout doublon s'il est envoyé deux fois. */
+@Entity(tableName = "messages", indices = [Index("conversationId")])
+data class MessageRow(@PrimaryKey val id: String, val conversationId: String, val seq: Long, val mine: Boolean, val body: String, val mediaId: String?, val localPhoto: String?, val at: Long, val state: MessageState, val error: String = "") {
+    companion object { const val UNSENT = Long.MAX_VALUE }
+}
 
 enum class InquiryKind { CONSULTATION, TRANSPORT, QUOTE, CALLBACK, ANSWER, MESSAGE }
 
@@ -28,7 +59,10 @@ data class ExternalOfferRow(@Embedded val offer: Offer)
 data class RateRow(@PrimaryKey val code: String, val perBase: BigDecimal, val base: String, val publishedAt: Long, val source: String)
 
 @Entity(tableName = "sync_operations")
-data class SyncOpRow(@PrimaryKey val key: String, val listingId: String, val version: Long, val attempts: Int = 0, val lastError: String? = null, val createdAt: Long)
+data class SyncOpRow(@PrimaryKey val key: String, val listingId: String, val version: Long, val attempts: Int = 0, val lastError: String? = null, val createdAt: Long,
+    val type: SyncOpType = SyncOpType.PUBLISH,
+    /** Refusée : elle attend une correction ou un nouvel essai demandé par l'utilisateur. */
+    val rejected: Boolean = false)
 
 class Converters {
     private val json = Json { ignoreUnknownKeys = true }
@@ -40,6 +74,10 @@ class Converters {
     @TypeConverter fun toAttrs(v: String): Map<String, String> = json.decodeFromString(v)
     @TypeConverter fun offers(v: List<NegotiationOffer>): String = json.encodeToString(v)
     @TypeConverter fun toOffers(v: String): List<NegotiationOffer> = json.decodeFromString(v)
+    @TypeConverter fun order(v: Order): String = json.encodeToString(v)
+    @TypeConverter fun toOrder(v: String): Order = json.decodeFromString(v)
+    @TypeConverter fun conversation(v: Conversation): String = json.encodeToString(v)
+    @TypeConverter fun toConversation(v: String): Conversation = json.decodeFromString(v)
     @TypeConverter fun decimal(v: BigDecimal?): String? = v?.toPlainString()
     @TypeConverter fun toDecimal(v: String?): BigDecimal? = v?.let(::BigDecimal)
 }
@@ -51,9 +89,21 @@ interface ListingDao {
     @Query("SELECT * FROM listings WHERE id = :id") suspend fun get(id: String): ListingRow?
     @Upsert suspend fun upsert(row: ListingRow)
     @Query("DELETE FROM listings WHERE id = :id") suspend fun delete(id: String)
+    @Query("SELECT * FROM listings") suspend fun all(): List<ListingRow>
+    @Query("SELECT * FROM listings WHERE isMine = 1") suspend fun mine(): List<ListingRow>
+    @Upsert suspend fun upsertAll(rows: List<ListingRow>)
     @Query("DELETE FROM listings WHERE isDemo = 1") suspend fun deleteDemo()
-    @Query("UPDATE listings SET views = views + 1 WHERE id = :id") suspend fun addView(id: String)
-    @Query("UPDATE listings SET status = :status WHERE id = :id") suspend fun setStatus(id: String, status: ListingStatus)
+    @Query("UPDATE listings SET status = :status, statusNote = :note WHERE id = :id") suspend fun setStatus(id: String, status: ListingStatus, note: String = "")
+    /** Annonces d'autres personnes, gardées pour la lecture hors connexion. Les favoris ne sont jamais vidés. */
+    @Query("DELETE FROM listings WHERE isMine = 0 AND isDemo = 0 AND id NOT IN (SELECT listingId FROM favorites) AND (seenAt < :before OR id NOT IN (SELECT id FROM listings WHERE isMine = 0 AND isDemo = 0 ORDER BY seenAt DESC LIMIT :keep))")
+    suspend fun trimCache(before: Long, keep: Int)
+    @Query("DELETE FROM listings WHERE isMine = 0 AND isDemo = 0 AND sellerId = :seller") suspend fun deleteSeller(seller: String)
+    @Query("DELETE FROM listings WHERE isMine = 1 AND onServer = 1") suspend fun deleteMineOnServer()
+
+    @Query("SELECT * FROM listing_edits") suspend fun edits(): List<ListingEditRow>
+    @Query("SELECT * FROM listing_edits WHERE id = :id") suspend fun edit(id: String): ListingEditRow?
+    @Upsert suspend fun saveEdit(row: ListingEditRow)
+    @Query("DELETE FROM listing_edits WHERE id = :id") suspend fun deleteEdit(id: String)
 
     @Query("SELECT * FROM favorites") fun observeFavorites(): Flow<List<FavoriteRow>>
     @Query("SELECT * FROM favorites WHERE listingId = :id") suspend fun favorite(id: String): FavoriteRow?
@@ -65,11 +115,41 @@ interface ListingDao {
 interface TradeDao {
     @Query("SELECT * FROM negotiations ORDER BY updatedAt DESC") fun observeNegotiations(): Flow<List<NegotiationRow>>
     @Query("SELECT * FROM negotiations WHERE id = :id") fun observeNegotiation(id: String): Flow<NegotiationRow?>
+    @Query("SELECT * FROM negotiations WHERE id = :id") suspend fun negotiation(id: String): NegotiationRow?
     @Upsert suspend fun upsert(row: NegotiationRow)
+    @Upsert suspend fun upsertNegotiations(rows: List<NegotiationRow>)
+    @Query("DELETE FROM negotiations WHERE remote = 1") suspend fun clearRemoteNegotiations()
+    @Transaction suspend fun replaceRemote(rows: List<NegotiationRow>) { clearRemoteNegotiations(); upsertNegotiations(rows) }
+
+    @Query("SELECT * FROM orders ORDER BY updatedAt DESC") fun observeOrders(): Flow<List<OrderRow>>
+    @Query("SELECT * FROM orders WHERE id = :id") fun observeOrder(id: String): Flow<OrderRow?>
+    @Upsert suspend fun upsertOrders(rows: List<OrderRow>)
+    @Query("DELETE FROM orders") suspend fun clearOrders()
+    @Transaction suspend fun replaceOrders(rows: List<OrderRow>) { clearOrders(); upsertOrders(rows) }
     @Query("DELETE FROM negotiations WHERE id = :id") suspend fun deleteNegotiation(id: String)
     @Query("SELECT * FROM inquiries ORDER BY createdAt DESC") fun observeInquiries(): Flow<List<InquiryRow>>
     @Insert suspend fun insert(row: InquiryRow)
     @Query("DELETE FROM inquiries WHERE id = :id") suspend fun deleteInquiry(id: String)
+}
+
+@Dao
+interface ChatDao {
+    @Query("SELECT * FROM conversations ORDER BY lastAt DESC") fun observeAll(): Flow<List<ConversationRow>>
+    @Query("SELECT * FROM conversations WHERE id = :id") fun observe(id: String): Flow<ConversationRow?>
+    @Query("SELECT * FROM conversations WHERE id = :id") suspend fun get(id: String): ConversationRow?
+    @Query("SELECT id FROM conversations") suspend fun ids(): List<String>
+    @Upsert suspend fun upsert(row: ConversationRow)
+    @Query("UPDATE conversations SET syncedTo = :seq WHERE id = :id AND syncedTo < :seq") suspend fun setSynced(id: String, seq: Long)
+    @Transaction suspend fun merge(list: List<Conversation>) = list.forEach { upsert(ConversationRow(it.id, it.lastAt, it, get(it.id)?.syncedTo ?: 0)) }
+    @Query("SELECT * FROM messages WHERE conversationId = :id ORDER BY seq, at") fun observeMessages(id: String): Flow<List<MessageRow>>
+    @Query("SELECT * FROM messages WHERE state = 'PENDING' ORDER BY at") suspend fun pending(): List<MessageRow>
+    @Query("SELECT COUNT(*) FROM messages WHERE state = 'PENDING'") fun observePending(): Flow<Int>
+    @Query("SELECT * FROM messages WHERE id = :id") suspend fun message(id: String): MessageRow?
+    @Query("SELECT localPhoto FROM messages WHERE localPhoto IS NOT NULL") suspend fun localPhotos(): List<String>
+    @Upsert suspend fun upsertMessages(rows: List<MessageRow>)
+    @Query("DELETE FROM messages WHERE id = :id") suspend fun deleteMessage(id: String)
+    @Query("DELETE FROM messages") suspend fun clearMessages()
+    @Query("DELETE FROM conversations") suspend fun clearConversations()
 }
 
 @Dao
@@ -86,17 +166,48 @@ interface PriceDao {
 @Dao
 interface SyncDao {
     @Query("SELECT * FROM sync_operations ORDER BY createdAt") suspend fun pending(): List<SyncOpRow>
-    @Query("SELECT COUNT(*) FROM sync_operations") fun observeCount(): Flow<Int>
+    @Query("SELECT * FROM sync_operations") fun observe(): Flow<List<SyncOpRow>>
+    @Query("SELECT * FROM sync_operations WHERE listingId = :listingId") suspend fun of(listingId: String): List<SyncOpRow>
+    @Query("UPDATE sync_operations SET rejected = 0, lastError = NULL, attempts = 0 WHERE listingId = :listingId") suspend fun retry(listingId: String)
+    @Query("SELECT * FROM uploads") suspend fun uploads(): List<UploadRow>
+    @Query("SELECT remoteId FROM uploads WHERE localId = :id") suspend fun uploaded(id: String): String?
+    @Upsert suspend fun saveUpload(row: UploadRow)
+    @Query("DELETE FROM uploads WHERE localId IN (:ids)") suspend fun forgetUploads(ids: List<String>)
+    @Query("DELETE FROM uploads") suspend fun clearUploads()
     @Upsert suspend fun upsert(op: SyncOpRow)
     @Query("DELETE FROM sync_operations WHERE `key` = :key") suspend fun delete(key: String)
     @Query("DELETE FROM sync_operations WHERE listingId = :listingId") suspend fun deleteFor(listingId: String)
 }
 
-@Database(version = 1, entities = [ListingRow::class, FavoriteRow::class, NegotiationRow::class, InquiryRow::class, ExternalOfferRow::class, RateRow::class, SyncOpRow::class])
+@Database(version = 2, entities = [ListingRow::class, ListingEditRow::class, UploadRow::class, OrderRow::class, ConversationRow::class, MessageRow::class, FavoriteRow::class, NegotiationRow::class, InquiryRow::class, ExternalOfferRow::class, RateRow::class, SyncOpRow::class])
 @TypeConverters(Converters::class)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun listings(): ListingDao
     abstract fun trade(): TradeDao
     abstract fun prices(): PriceDao
     abstract fun sync(): SyncDao
+    abstract fun chat(): ChatDao
+
+    companion object {
+        private val LISTING_V2 = listOf("sellerVerified INTEGER NOT NULL DEFAULT 0", "promoted INTEGER NOT NULL DEFAULT 0", "statusNote TEXT NOT NULL DEFAULT ''")
+        /** 1.0.0 vers 1.1.0 : tout ce que l'utilisateur a saisi est conservé. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                (LISTING_V2 + listOf("onServer INTEGER NOT NULL DEFAULT 0", "seenAt INTEGER NOT NULL DEFAULT 0")).forEach { db.execSQL("ALTER TABLE listings ADD COLUMN $it") }
+                listOf("remote INTEGER NOT NULL DEFAULT 0", "peerId TEXT NOT NULL DEFAULT ''", "peerName TEXT NOT NULL DEFAULT ''", "orderId TEXT").forEach { db.execSQL("ALTER TABLE negotiations ADD COLUMN $it") }
+                listOf("type TEXT NOT NULL DEFAULT 'PUBLISH'", "rejected INTEGER NOT NULL DEFAULT 0").forEach { db.execSQL("ALTER TABLE sync_operations ADD COLUMN $it") }
+                CREATE_V2.forEach(db::execSQL)
+            }
+        }
+        // Copié de schemas/2.json ; un test ouvre une base 1.0.0 et vérifie que Room accepte le résultat.
+        private val CREATE_V2 = listOf<String>(
+            "CREATE TABLE IF NOT EXISTS `listing_edits` (`id` TEXT NOT NULL, `kind` TEXT NOT NULL, `title` TEXT NOT NULL, `description` TEXT NOT NULL, `categoryId` TEXT NOT NULL, `subcategoryId` TEXT NOT NULL, `brand` TEXT NOT NULL, `model` TEXT NOT NULL, `reference` TEXT NOT NULL, `condition` TEXT, `priceMode` TEXT NOT NULL, `saleMode` TEXT NOT NULL, `priceMillimes` INTEGER, `oldPriceMillimes` INTEGER, `unit` TEXT NOT NULL, `tiers` TEXT NOT NULL, `quantity` INTEGER, `governorate` TEXT NOT NULL, `city` TEXT NOT NULL, `delivery` INTEGER NOT NULL, `warranty` TEXT NOT NULL, `defects` TEXT NOT NULL, `attributes` TEXT NOT NULL, `media` TEXT NOT NULL, `sellerId` TEXT NOT NULL, `sellerName` TEXT NOT NULL, `phone` TEXT NOT NULL, `whatsapp` TEXT NOT NULL, `status` TEXT NOT NULL, `isDemo` INTEGER NOT NULL, `isMine` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `views` INTEGER NOT NULL, `wizardStep` INTEGER NOT NULL, `sellerVerified` INTEGER NOT NULL, `promoted` INTEGER NOT NULL, `statusNote` TEXT NOT NULL, PRIMARY KEY(`id`))",
+            "CREATE TABLE IF NOT EXISTS `uploads` (`localId` TEXT NOT NULL, `remoteId` TEXT NOT NULL, PRIMARY KEY(`localId`))",
+            "CREATE TABLE IF NOT EXISTS `orders` (`id` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, `json` TEXT NOT NULL, PRIMARY KEY(`id`))",
+            "CREATE TABLE IF NOT EXISTS `conversations` (`id` TEXT NOT NULL, `lastAt` INTEGER NOT NULL, `json` TEXT NOT NULL, `syncedTo` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+            "CREATE TABLE IF NOT EXISTS `messages` (`id` TEXT NOT NULL, `conversationId` TEXT NOT NULL, `seq` INTEGER NOT NULL, `mine` INTEGER NOT NULL, `body` TEXT NOT NULL, `mediaId` TEXT, `localPhoto` TEXT, `at` INTEGER NOT NULL, `state` TEXT NOT NULL, `error` TEXT NOT NULL, PRIMARY KEY(`id`))",
+            "CREATE INDEX IF NOT EXISTS `index_messages_conversationId` ON `messages` (`conversationId`)",
+        )
+        fun build(c: android.content.Context, name: String = "tunisoum.db") = Room.databaseBuilder(c, AppDatabase::class.java, name).addMigrations(MIGRATION_1_2).build()
+    }
 }

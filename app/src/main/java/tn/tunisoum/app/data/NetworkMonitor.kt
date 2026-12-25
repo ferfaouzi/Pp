@@ -16,9 +16,11 @@ import javax.inject.Singleton
 class NetworkMonitor @Inject constructor(@ApplicationContext context: Context) {
     private val cm = context.getSystemService(ConnectivityManager::class.java)
     val online: Flow<Boolean> = callbackFlow {
-        fun now() = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+        // VALIDATED : un Wi-Fi sans accès réel à Internet ne compte pas comme une connexion.
+        fun ok(c: NetworkCapabilities?) = c != null && c.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        fun now() = ok(cm.activeNetwork?.let { cm.getNetworkCapabilities(it) })
         val cb = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) { trySend(true) }
+            override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) { trySend(ok(networkCapabilities)) }
             override fun onLost(network: Network) { trySend(now()) }
         }
         trySend(now())

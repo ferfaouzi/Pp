@@ -41,6 +41,10 @@ class Nav(private val c: NavHostController) {
     fun radar(id: String? = null) = c.navigate("radar" + if (id != null) "?id=$id" else "")
     fun open(route: String) = c.navigate(route)
     fun negotiation(id: String) = c.navigate("negotiation/$id")
+    fun conversation(id: String) = c.navigate("conversation/$id")
+    fun order(id: String) = c.navigate("order/$id")
+    fun seller(id: String) = c.navigate("seller/$id")
+    fun login() = c.navigate("login") { launchSingleTop = true }
     fun tab(route: String) = c.navigate(route) { popUpTo(c.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true }
 }
 
@@ -60,7 +64,8 @@ fun AppRoot(vm: AppViewModel) {
         if (code == null || t == null) null else CurrencyConverter.convert(t, Money.toDecimal(m), "TND", code)?.let { CurrencyConverter.format(it, code) }
     } }
     TunisoumTheme(s.theme) {
-        CompositionLocalProvider(LocalCatalog provides vm.catalog, LocalSecondPrice provides second) {
+        val server by vm.server.collectAsStateWithLifecycle()
+        CompositionLocalProvider(LocalServer provides server, LocalCatalog provides vm.catalog, LocalSecondPrice provides second) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 if (!s.onboarded) OnboardingScreen(s.theme, vm::setTheme) { vm.finishOnboarding() } else MainScaffold(vm)
             }
@@ -77,6 +82,9 @@ private fun MainScaffold(vm: AppViewModel) {
     val online by vm.online.collectAsStateWithLifecycle()
     // Partagé par l'accueil et la recherche : les filtres survivent au changement d'onglet.
     val browse: BrowseViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
+    val unread by vm.unread.collectAsStateWithLifecycle()
+    val asked by vm.route.collectAsStateWithLifecycle()
+    LaunchedEffect(asked) { asked?.let { vm.route.value = null; if (it == "space") nav.tab(it) else controller.navigate(it) { launchSingleTop = true } } }
     val tabRoutes = remember { tabs.map { it.route } }
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -90,7 +98,7 @@ private fun MainScaffold(vm: AppViewModel) {
                     tabs.forEach { t ->
                         val selected = route == t.route
                         NavigationBarItem(selected, { if (t.route == "publish") nav.publish() else nav.tab(t.route) }, {
-                            Icon(if (selected) t.on else t.off, null, if (t.route == "publish") Modifier.size(34.dp) else Modifier, tint = if (t.route == "publish") MaterialTheme.colorScheme.tertiary else LocalContentColor.current)
+                            BadgedBox({ if (t.route == "messages" && unread > 0) Badge { Text("$unread") } }) { Icon(if (selected) t.on else t.off, null, if (t.route == "publish") Modifier.size(34.dp) else Modifier, tint = if (t.route == "publish") MaterialTheme.colorScheme.tertiary else LocalContentColor.current) }
                         }, label = { Text(stringResource(t.label), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall) })
                     }
                 }
@@ -118,6 +126,11 @@ private fun MainScaffold(vm: AppViewModel) {
             composable("policy") { PolicyScreen(nav) }
             composable("consultation") { ConsultationScreen(browse, nav) }
             composable("transport") { TransportScreen(browse, nav) }
+            composable("login") { LoginScreen(vm, nav) }
+            composable("orders") { OrdersScreen(nav) }
+            composable("order/{id}", id) { OrderScreen(it.arguments!!.getString("id")!!, nav) }
+            composable("conversation/{id}", id) { ChatScreen(nav) }
+            composable("seller/{id}", id) { SellerScreen(browse, nav) }
             composable("negotiation/{id}", id) { NegotiationScreen(it.arguments!!.getString("id")!!, nav) }
         }
     }

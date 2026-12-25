@@ -41,7 +41,7 @@
     <string name="offline_banner">Offline: data saved on this phone</string>
     <string name="choose_language">Choose your language</string>
     <string name="choose_theme">Choose a look</string>
-    <string name="onboarding_note">This first version runs on your phone. Listings marked DEMO are examples: the products, prices and shops are fictional.</string>
+    <string name="onboarding_note">Listings marked DEMO are examples: fictional products, prices and shops. You can hide them in settings.</string>
     <string name="search_hint">Product, brand, reference, service…</string>
     <string name="search_product">Search for a product</string>
     <string name="filters">Filters</string>
@@ -134,7 +134,7 @@
     <string name="pickup_only">Pick-up only</string>
     <string name="location">Location</string>
     <string name="listing_missing">Listing not found</string>
-    <string name="listing_missing_body">It was deleted from this phone.</string>
+    <string name="listing_missing_body">It was deleted or is no longer online.</string>
     <string name="contact">Contact</string>
     <string name="negotiate">Negotiate</string>
     <string name="book_consultation">Ask for a slot</string>
@@ -197,7 +197,7 @@
     <string name="conditions">Conditions</string>
     <string name="saving_vs_listed">Below listed price</string>
     <string name="save_offer">Save the offer</string>
-    <string name="messages_note">Live messaging will come with the TUNISOUM server. For now, your offers are tracked here and sent through WhatsApp, SMS or another app.</string>
+    <string name="messages_note">The TUNISOUM server is not in service yet. Your offers are recorded here and sent by WhatsApp, SMS or another app.</string>
     <string name="no_messages">No negotiations</string>
     <string name="no_messages_body">Open a listing and tap “Negotiate” to propose your price.</string>
     <string name="negotiations">Negotiations</string>

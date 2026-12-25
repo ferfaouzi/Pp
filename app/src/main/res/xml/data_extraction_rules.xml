@@ -2,7 +2,6 @@
 <data-extraction-rules>
     <cloud-backup disableIfNoEncryptionCapabilities="true">
         <include domain="database" path="." />
-        <include domain="file" path="media/" />
         <include domain="file" path="datastore/" />
     </cloud-backup>
     <device-transfer>

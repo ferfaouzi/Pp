@@ -71,14 +71,14 @@ private fun attributeIds(l: Listing, c: Catalog): List<AttributeDef> = when (l.k
 @Composable
 fun PublishScreen(nav: Nav, vm: PublishViewModel = hiltViewModel()) {
     val draft by vm.draft.collectAsStateWithLifecycle(); val issues by vm.issues.collectAsStateWithLifecycle(); val savedAt by vm.savedAt.collectAsStateWithLifecycle(); val busy by vm.busyPhotos.collectAsStateWithLifecycle()
-    val l = draft
+    val resumed by vm.resumed.collectAsStateWithLifecycle(); val l = draft
     if (l == null) { Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }; return }
     val steps = stepsFor(l.kind); val pos = steps.indexOf(l.wizardStep).coerceAtLeast(0); val step = steps[pos]
     fun go(p: Int) = vm.update { it.copy(wizardStep = steps[p]) }
     fun leave() { vm.saveNow { nav.back() } }
     fun back() { if (pos > 0) go(pos - 1) else leave() }
     BackHandler { back() }
-    AppScreen(stringResource(if (l.status == ListingStatus.DRAFT) R.string.publish_title else R.string.edit_listing), { back() }, actions = { TextButton({ leave() }) { Text(stringResource(if (l.status == ListingStatus.DRAFT) R.string.save_quit else R.string.close)) } }, bottomBar = {
+    AppScreen(stringResource(if (l.status == ListingStatus.DRAFT) R.string.publish_title else R.string.edit_listing), { back() }, actions = { TextButton({ leave() }) { Text(stringResource(R.string.save_quit)) } }, bottomBar = {
         if (step == 0) Spacer(Modifier.navigationBarsPadding()) else Surface(color = MaterialTheme.colorScheme.surfaceContainer, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
             Row(Modifier.navigationBarsPadding().imePadding().padding(16.dp, 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (pos > 0) SecondaryButton(stringResource(R.string.previous), { go(pos - 1) }, Modifier.weight(1f))
@@ -92,6 +92,7 @@ fun PublishScreen(nav: Nav, vm: PublishViewModel = hiltViewModel()) {
             Row(verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.step_of, pos + 1, steps.size), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (savedAt > 0) { Icon(Icons.Rounded.Save, null, Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant); Text(" " + stringResource(R.string.draft_saved), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
             Text(stringResource(stepTitles[step]), style = MaterialTheme.typography.headlineSmall)
+            if (l.status != ListingStatus.DRAFT && (resumed || savedAt > 0)) Notice(stringResource(R.string.edit_resumed), icon = Icons.Rounded.Edit) { TextButton({ vm.discardEdit { nav.back() } }) { Text(stringResource(R.string.discard_edit)) } }
             if (issues.isNotEmpty()) Panel(Modifier.fillMaxWidth(), MaterialTheme.colorScheme.tertiaryContainer) {
                 Text(stringResource(R.string.missing_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
                 issues.forEach { i -> TextButton({ steps.indexOf(i.step).takeIf { it >= 0 }?.let(::go) }) { Text("• " + stringResource(i.label)) } }
@@ -299,12 +300,14 @@ private fun ContactStep(l: Listing, update: ((Listing) -> Listing) -> Unit) {
     val bad = stringResource(R.string.issue_phone)
     Field(l.phone, { v -> update { it.copy(phone = v) } }, stringResource(R.string.phone), hint = "20 123 456", keyboard = KeyboardType.Phone, maxLength = 20, error = if (l.phone.length >= 8 && ListingValidator.normalizePhone(l.phone) == null) bad else null)
     Field(l.whatsapp, { v -> update { it.copy(whatsapp = v) } }, stringResource(R.string.whatsapp_optional), keyboard = KeyboardType.Phone, maxLength = 20, error = if (l.whatsapp.length >= 8 && ListingValidator.normalizePhone(l.whatsapp) == null) bad else null)
-    Notice(stringResource(R.string.phone_visible), icon = Icons.Rounded.Shield)
+    Notice(stringResource(if (LocalServer.current.configured) R.string.phone_on_request else R.string.phone_visible), icon = Icons.Rounded.Shield)
 }
 
 @Composable
 private fun PreviewStep(l: Listing) {
-    Notice(stringResource(R.string.publish_explain), icon = Icons.Rounded.CloudUpload)
+    val server = LocalServer.current
+    Notice(stringResource(if (!server.configured) R.string.publish_explain else if (server.signedIn) R.string.publish_online else R.string.need_account_publish), icon = Icons.Rounded.CloudUpload)
+    if (server.configured && l.media.any { it.video }) Notice(stringResource(R.string.video_local))
     ListingCard(l, false, {}, {}, Modifier.fillMaxWidth(), large = true)
     if (l.description.isNotBlank()) Text(l.description, style = MaterialTheme.typography.bodyLarge)
     if (l.tiers.isNotEmpty()) Panel(Modifier.fillMaxWidth()) { l.tiers.forEach { KeyValue(stringResource(R.string.qty_and_more, it.minQty), money(it.unitMillimes)) } }

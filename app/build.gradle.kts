@@ -18,9 +18,9 @@ android {
         applicationId = "tn.tunisoum.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
-        // Vide tant que le backend (phase 2) n'existe pas : les envois restent « en attente ».
+        versionCode = 2
+        versionName = "1.1.0"
+        // Adresse HTTPS du serveur. Vide : l'application fonctionne sans serveur et les envois restent « en attente ».
         buildConfigField("String", "API_BASE_URL", "\"${System.getenv("TUNISOUM_API_URL") ?: ""}\"")
         // Chaque parcours repart d'une application vide.
         testInstrumentationRunnerArguments["clearPackageData"] = "true"
@@ -53,6 +53,8 @@ android {
     sourceSets { listOf("test", "androidTest").forEach { getByName(it).java.srcDir("src/sharedTest/java") } }
     lint { abortOnError = true; checkDependencies = true; disable += listOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi") }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    // Les schémas servent au test de migration.
+    sourceSets { getByName("test").resources.srcDir("schemas") }
 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17); freeCompilerArgs.add("-Xannotation-default-target=param-property") } }
 ksp { arg("room.schemaLocation", "$projectDir/schemas") }
@@ -78,5 +80,7 @@ dependencies {
     androidTestImplementation(libs.junit); androidTestImplementation(libs.androidx.test.core); androidTestImplementation(libs.androidx.test.junit); androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(platform(libs.compose.bom)); androidTestImplementation(libs.compose.test.junit4); androidTestImplementation(libs.work.testing); androidTestImplementation(libs.okhttp.mockwebserver)
     androidTestUtil(libs.androidx.test.orchestrator)
+    // Le vrai serveur tourne pendant les tests de bout en bout (EndToEndTest).
+    testImplementation(project(":server")); testImplementation(libs.ktor.server.core)
     testImplementation(libs.roborazzi); testImplementation(libs.roborazzi.compose); testImplementation(libs.okhttp.mockwebserver)
 }

@@ -80,6 +80,16 @@ class MediaRepository @Inject constructor(@ApplicationContext private val contex
         } catch (e: IOException) { file.delete(); ImportResult.Unreadable } catch (e: RuntimeException) { file.delete(); ImportResult.Unreadable }
     }
 
+    /** L'original de l'appareil photo peut contenir la position GPS : il ne survit pas à l'import. */
+    fun discardCamera(uri: Uri) { if (uri.authority == "${context.packageName}.files") uri.lastPathSegment?.let { File(File(context.cacheDir, "camera"), it).delete() } }
+
+    /** Efface les fichiers que plus aucune annonce, modification ou message n'utilise. Les fichiers récents peuvent être en cours d'ajout. */
+    suspend fun cleanup(used: Set<String>, now: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
+        dir.listFiles().orEmpty().filter { it.path !in used && now - it.lastModified() > DAY_MS }.forEach { it.delete() }
+        File(context.cacheDir, "camera").listFiles().orEmpty().filter { now - it.lastModified() > DAY_MS }.forEach { it.delete() }
+    }
+    fun missing(item: MediaItem) = item.hd.startsWith(dir.path) && !File(item.hd).exists()
+
     fun delete(item: MediaItem) = listOf(item.hd, item.medium, item.thumb).filter { it.startsWith(dir.path) }.forEach { File(it).delete() }
 
     fun shareUri(item: MediaItem): Uri? = item.medium.takeIf { it.startsWith(dir.path) }?.let { FileProvider.getUriForFile(context, "${context.packageName}.files", File(it)) }
@@ -114,7 +124,7 @@ class MediaRepository @Inject constructor(@ApplicationContext private val contex
         Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888).also { Canvas(it).apply { drawColor(Color.WHITE); drawBitmap(b, 0f, 0f, null) } }
 
     companion object {
-        const val MAX_PHOTOS = 15
+        const val MAX_PHOTOS = 15; private const val DAY_MS = 24L * 3600 * 1000
         const val MAX_VIDEO_BYTES = 40L * 1024 * 1024
         const val HD = 2048; const val MEDIUM = 1200; const val THUMB = 400
 

@@ -95,6 +95,7 @@ fun HomeScreen(vm: BrowseViewModel, app: AppViewModel, nav: Nav) {
     fun explore(f: SearchFilter) { vm.update { f }; nav.tab("explore") }
     val items = all
     val sells = remember(items) { items.orEmpty().filter { it.kind == ListingKind.SELL }.sortedByDescending { it.createdAt } }
+    val feed by vm.feed.collectAsStateWithLifecycle(); val refused by app.refused.collectAsStateWithLifecycle(); val server = LocalServer.current
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item("header") {
             Row(Modifier.padding(start = 20.dp, end = 12.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -108,7 +109,10 @@ fun HomeScreen(vm: BrowseViewModel, app: AppViewModel, nav: Nav) {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Search, null, tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(12.dp)); Text(stringResource(R.string.search_hint), color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         }
-        if (pending > 0) item("pending") { Notice(stringResource(R.string.pending_notice, pending), Modifier.padding(horizontal = 20.dp).padding(bottom = 10.dp), icon = Icons.Rounded.CloudUpload) }
+        if (pending > 0) item("pending") { Notice(stringResource(R.string.pending_notice, pending), Modifier.padding(horizontal = 20.dp).padding(bottom = 10.dp), icon = Icons.Rounded.CloudUpload) {
+            if (server.configured && !server.signedIn) { Text(stringResource(R.string.need_account_publish), style = MaterialTheme.typography.bodyMedium); TextButton({ nav.login() }) { Text(stringResource(R.string.sign_in)) } } } }
+        if (refused.isNotEmpty()) item("refused") { Notice(stringResource(R.string.send_failed) + " " + stringResource(errorText(refused.values.first())), Modifier.padding(horizontal = 20.dp).padding(bottom = 10.dp), NoticeTone.WARNING) { TextButton({ nav.open("mine") }) { Text(stringResource(R.string.my_listings)) } } }
+        if (feed.error != null) item("feed") { Notice(stringResource(R.string.feed_failed), Modifier.padding(horizontal = 20.dp).padding(bottom = 10.dp), NoticeTone.WARNING, Icons.Rounded.CloudOff) { TextButton({ vm.refresh() }) { Text(stringResource(R.string.retry)) } } }
         item("services") {
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Surface({ nav.radar() }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primary) {
@@ -133,6 +137,7 @@ fun HomeScreen(vm: BrowseViewModel, app: AppViewModel, nav: Nav) {
         if (items == null) item("loading") { Box(Modifier.fillMaxWidth().padding(48.dp), Alignment.Center) { CircularProgressIndicator() } }
         else if (items.isEmpty()) item("empty") { EmptyState(Icons.Rounded.Storefront, stringResource(R.string.home_empty_title), stringResource(R.string.home_empty_body), action = stringResource(R.string.publish_first), onAction = { nav.publish() }) }
         else {
+            section(R.string.promoted_section, items.filter { it.promoted }, favs.keys, vm, nav) { explore(SearchFilter()) }
             section(R.string.promos, sells.filter { it.oldPriceMillimes != null }, favs.keys, vm, nav) { explore(SearchFilter(promoOnly = true)) }
             section(R.string.latest, sells.take(10), favs.keys, vm, nav) { explore(SearchFilter(sort = SortBy.NEWEST)) }
             section(R.string.wholesale, sells.filter { it.saleMode != SaleMode.RETAIL }, favs.keys, vm, nav) { explore(SearchFilter(wholesaleOnly = true)) }

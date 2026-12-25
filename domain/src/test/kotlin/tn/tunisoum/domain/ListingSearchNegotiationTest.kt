@@ -76,10 +76,12 @@ class ListingSearchNegotiationTest {
     }
 
     @Test fun syncOnlyConfirmsOnServerSuccess() {
-        assertEquals(ListingStatus.SYNCED, SyncPolicy.statusAfter(SyncPolicy.fromHttp(201)))
+        assertEquals(SyncOutcome.CONFIRMED, SyncPolicy.fromHttp(201)); assertEquals("un conflit n'est pas une réussite", SyncOutcome.REJECTED, SyncPolicy.fromHttp(409)); assertEquals(SyncOutcome.SIGN_IN_REQUIRED, SyncPolicy.fromHttp(401))
         listOf(408, 429, 500, 503).forEach { assertEquals(SyncOutcome.RETRY, SyncPolicy.fromHttp(it)) }
         assertEquals(SyncOutcome.REJECTED, SyncPolicy.fromHttp(422))
-        assertEquals(ListingStatus.QUEUED, SyncPolicy.statusAfter(SyncOutcome.SERVER_NOT_CONFIGURED))
-        assertEquals(SyncPolicy.idempotencyKey("a", 1), SyncPolicy.idempotencyKey("a", 1))
+        assertEquals(ListingStatus.REVIEW, SyncPolicy.status(Moderation.PENDING, false)); assertEquals(ListingStatus.REJECTED, SyncPolicy.status(Moderation.REJECTED, true)); assertEquals(ListingStatus.PAUSED, SyncPolicy.status(Moderation.APPROVED, true)); assertEquals(ListingStatus.SYNCED, SyncPolicy.status(Moderation.APPROVED, false))
+        assertEquals(SyncPolicy.key(SyncOpType.PUBLISH, "a", 1), SyncPolicy.key(SyncOpType.PUBLISH, "a", 1))
     }
+
+    @Test fun everyChosenFilterIsCounted() { assertEquals(0, SearchFilter().activeCount); assertEquals(3, SearchFilter(categoryId = "electricity", subcategoryId = "motors", freeOnly = true).activeCount) }
 }
