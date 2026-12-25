@@ -12,6 +12,8 @@
 | Reprise des données 1.0.0 | test de migration |
 | Installation Docker, HTTPS, sauvegarde, restauration | essai réel sur une machine de développement |
 
+107 tests automatiques : 27 serveur, 54 application, 26 règles métier. Sur un émulateur Android 9, la version minifiée reliée au serveur a réussi connexion, annonces, photos, message et signalement.
+
 ## Pas encore fait
 - Windows et Web.
 - Notifications instantanées application fermée : il faut un compte Firebase.
@@ -24,5 +26,5 @@
 
 ## Limites des essais
 - Aucun SMS réel n'a été envoyé : la passerelle n'est pas choisie.
-- Sous Robolectric, une boîte de dialogue avec champ de texte ne peut pas être testée (robolectric/robolectric#9043).
+- Sous Robolectric, une boîte de dialogue avec champ de texte ne peut pas être testée (robolectric/robolectric#9043). Sur l'émulateur, elle fonctionne avec un clavier matériel ; avec le clavier à l'écran, l'affichage de l'émulateur s'est bloqué deux fois. À essayer sur un vrai téléphone.
 - Les taux de change en ligne n'ont pas pu être appelés depuis la machine de développement.
