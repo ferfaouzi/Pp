@@ -83,11 +83,11 @@ fun LoginScreen(app: AppViewModel, nav: Nav, vm: LoginViewModel = hiltViewModel(
 @Composable
 fun ConversationLine(c: Conversation, onClick: () -> Unit) = Panel(Modifier.fillMaxWidth(), onClick = onClick) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(c.peerName, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = if (c.unread > 0) FontWeight.Bold else null, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(natural(c.peerName), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = if (c.unread > 0) FontWeight.Bold else null, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (c.unread > 0) Badge { Text("${c.unread}") }; Spacer(Modifier.width(8.dp)); Text(date(c.lastAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    Text(c.listingTitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    Text(c.lastMessage.ifBlank { stringResource(R.string.photo_message) }, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+    Text(natural(c.listingTitle), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(natural(c.lastMessage).ifBlank { stringResource(R.string.photo_message) }, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
 }
 
 @Composable
@@ -119,7 +119,7 @@ fun ChatScreen(nav: Nav, vm: ChatViewModel = hiltViewModel()) {
         LazyColumn(Modifier.padding(pad).fillMaxSize(), state, contentPadding = PaddingValues(16.dp), reverseLayout = true, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (importing) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             items(list.asReversed(), key = { it.id }) { m -> Bubble(m, base, { photo = it }, { vm.retry(m) }, { vm.discard(m) }) }
-            item { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { c?.let { TextButton({ nav.listing(it.listingId) }) { Text(it.listingTitle) } }; Notice(stringResource(R.string.chat_safety), icon = Icons.Rounded.Shield) } }
+            item { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { c?.let { TextButton({ nav.listing(it.listingId) }) { Text(natural(it.listingTitle)) } }; Notice(stringResource(R.string.chat_safety), icon = Icons.Rounded.Shield) } }
         }
     }
     photo?.let { FullscreenGallery(listOf(MediaItem("message", it)), 0, stringResource(R.string.photo_message)) { photo = null } }
@@ -133,7 +133,7 @@ private fun Bubble(m: MessageRow, base: String, onPhoto: (String) -> Unit, onRet
         Column(Modifier.padding(12.dp)) {
             val local = m.localPhoto; val url = if (local != null) local else m.mediaId?.let { "$base/media/$it/m.jpg" }
             if (url != null) AsyncImage(url, stringResource(R.string.photo_message), Modifier.size(220.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceVariant).clickable { onPhoto(if (local != null) local else url.replace("/m.jpg", "/hd.jpg")) }, contentScale = ContentScale.Crop)
-            if (m.body.isNotBlank()) Text(m.body, style = MaterialTheme.typography.bodyLarge)
+            if (m.body.isNotBlank()) Text(natural(m.body), style = MaterialTheme.typography.bodyLarge)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (m.state == MessageState.PENDING) Icon(Icons.Rounded.Schedule, null, Modifier.size(13.dp)); if (m.state == MessageState.PENDING) Spacer(Modifier.width(4.dp))
                 Text(when (m.state) { MessageState.SENT -> dateTime(m.at); MessageState.PENDING -> stringResource(R.string.msg_pending); MessageState.FAILED -> stringResource(R.string.msg_failed) + stringResource(R.string.colon) + stringResource(errorText(m.error)) }, style = MaterialTheme.typography.labelSmall, color = if (m.state == MessageState.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -151,9 +151,9 @@ private fun Bubble(m: MessageRow, base: String, onPhoto: (String) -> Unit, onRet
 @Composable
 fun OrderLine(o: Order, onClick: () -> Unit) = Panel(Modifier.fillMaxWidth(), onClick = onClick) {
     Row(verticalAlignment = Alignment.CenterVertically) { orderTag(o.status); Spacer(Modifier.weight(1f)); Text(date(o.updatedAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    Text(o.listingTitle, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(vertical = 6.dp), maxLines = 2)
+    Text(natural(o.listingTitle), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(vertical = 6.dp), maxLines = 2)
     Text(ltr("${o.quantity} × ${Money.format(o.unitMillimes)} = ${Money.format(o.totalMillimes)}"), style = MaterialTheme.typography.bodyMedium)
-    Text(stringResource(if (o.iAm == Party.BUYER) R.string.seller else R.string.buyer) + stringResource(R.string.colon) + o.peerName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(stringResource(if (o.iAm == Party.BUYER) R.string.seller else R.string.buyer) + stringResource(R.string.colon) + natural(o.peerName), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 @Composable
@@ -174,7 +174,7 @@ fun OrderScreen(id: String, nav: Nav, vm: TradeViewModel = hiltViewModel()) {
     AppScreen(stringResource(R.string.order), { nav.back() }) { pad ->
         if (o == null) { if (loaded.isNotEmpty()) EmptyState(Icons.Rounded.SearchOff, stringResource(R.string.no_orders), stringResource(R.string.err_not_found), Modifier.padding(pad)); return@AppScreen }
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            orderTag(o.status); Text(o.listingTitle, style = MaterialTheme.typography.titleLarge)
+            orderTag(o.status); Text(natural(o.listingTitle), style = MaterialTheme.typography.titleLarge)
             Panel(Modifier.fillMaxWidth()) {
                 KeyValue(stringResource(if (o.iAm == Party.BUYER) R.string.seller else R.string.buyer), o.peerName); KeyValue(stringResource(R.string.quantity), "${o.quantity}"); KeyValue(stringResource(R.string.unit_price), money(o.unitMillimes)); KeyValue(stringResource(R.string.total), money(o.totalMillimes), strong = true)
                 KeyValue(stringResource(R.string.delivery), if (o.delivery) o.address else stringResource(R.string.pickup_only)); if (o.note.isNotBlank()) KeyValue(stringResource(R.string.order_note), o.note)
@@ -183,8 +183,8 @@ fun OrderScreen(id: String, nav: Nav, vm: TradeViewModel = hiltViewModel()) {
             Text(stringResource(R.string.history), style = MaterialTheme.typography.titleMedium)
             Panel(Modifier.fillMaxWidth()) { o.events.forEach { e -> Row(Modifier.padding(vertical = 6.dp)) { Column {
                 val status = OrderAction.entries.find { it.name == e.action }?.let { a -> OrderStatus.entries.find { s -> s == when (a) { OrderAction.CONFIRM -> OrderStatus.CONFIRMED; OrderAction.SHIP -> OrderStatus.SHIPPED; OrderAction.RECEIVE -> OrderStatus.RECEIVED; OrderAction.CANCEL -> OrderStatus.CANCELLED; OrderAction.DISPUTE -> OrderStatus.DISPUTED } } } ?: OrderStatus.entries.find { it.name == e.action }
-                val who = when (e.by) { null -> stringResource(R.string.settled_by_admin); o.iAm -> stringResource(R.string.me); else -> o.peerName }
-                Text((status?.let { stringResource(it.label) } ?: e.action) + " · " + who, style = MaterialTheme.typography.titleSmall); Text(dateTime(e.at), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); if (e.note.isNotBlank()) Text(e.note, style = MaterialTheme.typography.bodyMedium)
+                val who = when (e.by) { null -> stringResource(R.string.settled_by_admin); o.iAm -> stringResource(R.string.me); else -> natural(o.peerName) }
+                Text((status?.let { stringResource(it.label) } ?: e.action) + " · " + who, style = MaterialTheme.typography.titleSmall); Text(dateTime(e.at), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); if (e.note.isNotBlank()) Text(natural(e.note), style = MaterialTheme.typography.bodyMedium)
             } } } }
             OrderEngine.allowed(o.status, o.iAm).forEach { a -> if (a == OrderAction.CANCEL || a == OrderAction.DISPUTE) SecondaryButton(stringResource(a.label), { ask = a }, Modifier.fillMaxWidth(), enabled = !busy) else PrimaryButton(stringResource(a.label), { ask = a }, Modifier.fillMaxWidth(), Icons.Rounded.Check, !busy) }
             if (o.status == OrderStatus.RECEIVED && !o.reviewed) PrimaryButton(stringResource(R.string.rate), { rate = true }, Modifier.fillMaxWidth(), Icons.Rounded.Star, !busy)
@@ -236,20 +236,20 @@ fun ReportDialog(title: Int, onDismiss: () -> Unit, onSend: (ReportReason, Strin
 fun SellerScreen(browse: BrowseViewModel, nav: Nav, vm: SellerViewModel = hiltViewModel()) {
     val user by vm.user.collectAsStateWithLifecycle(); val reviews by vm.reviews.collectAsStateWithLifecycle(); val items by vm.items.collectAsStateWithLifecycle(); val favs by browse.favorites.collectAsStateWithLifecycle()
     val server = LocalServer.current; val ctx = LocalContext.current; var report by remember { mutableStateOf(false) }; var block by remember { mutableStateOf(false) }
-    AppScreen(stringResource(R.string.profile), { nav.back() }) { pad ->
+    AppScreen(stringResource(R.string.seller), { nav.back() }) { pad ->
         when (val r = user) {
             null -> Box(Modifier.fillMaxSize().padding(pad), Alignment.Center) { CircularProgressIndicator() }
             is Outcome.Failed -> EmptyState(Icons.Rounded.CloudOff, stringResource(R.string.profile), stringResource(errorText(r.code)), Modifier.padding(pad), stringResource(R.string.retry), { vm.load() })
             is Outcome.Ok -> LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { val u = r.value
                 item { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) { Text(u.name, Modifier.weight(1f, false), style = MaterialTheme.typography.headlineSmall); if (u.verified) { Spacer(Modifier.width(8.dp)); Tag(stringResource(R.string.verified), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, Icons.Rounded.Verified) } }
+                    Row(verticalAlignment = Alignment.CenterVertically) { Text(natural(u.name), Modifier.weight(1f, false), style = MaterialTheme.typography.headlineSmall); if (u.verified) { Spacer(Modifier.width(8.dp)); Tag(stringResource(R.string.verified), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, Icons.Rounded.Verified) } }
                     Text(u.rating?.let { stringResource(R.string.rating_value, String.format(Locale.ROOT, "%.1f", it), u.reviews) } ?: stringResource(R.string.no_reviews), style = MaterialTheme.typography.titleSmall)
                     Text(listOf(stringResource(u.type.label), u.city, Governorates.name(u.governorate, lang())).filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.bodyMedium); Text(stringResource(R.string.member_since, date(u.memberSince)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (u.about.isNotBlank()) Text(u.about, style = MaterialTheme.typography.bodyLarge); if (u.hours.isNotBlank()) KeyValue(stringResource(R.string.hours), u.hours)
+                    if (u.about.isNotBlank()) Text(natural(u.about), style = MaterialTheme.typography.bodyLarge); if (u.hours.isNotBlank()) KeyValue(stringResource(R.string.hours), u.hours)
                 } }
                 if (items.isNotEmpty()) { item { Text(stringResource(R.string.seller_listings), style = MaterialTheme.typography.titleLarge) }; items(items, key = { it.id }) { l -> ListingLine(l, { nav.listing(l.id) }, trailing = { FavoriteButton(l.id in favs, { browse.toggleFavorite(l) }) }) } }
                 if (reviews.isNotEmpty()) { item { Text(stringResource(R.string.reviews), style = MaterialTheme.typography.titleLarge) }; items(reviews.size) { i -> val v = reviews[i]; Panel(Modifier.fillMaxWidth()) { Row { val label = stringResource(R.string.rate_n, v.rating); repeat(5) { k -> Icon(if (k < v.rating) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (k == 0) label else null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.tertiary) } }
-                    Text(v.author + " · " + date(v.at), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); if (v.comment.isNotBlank()) Text(v.comment, style = MaterialTheme.typography.bodyMedium) } } }
+                    Text(natural(v.author) + " · " + date(v.at), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); if (v.comment.isNotBlank()) Text(natural(v.comment), style = MaterialTheme.typography.bodyMedium) } } }
                 if (server.account?.userId != u.id) item { Row { TextButton({ if (server.signedIn) report = true else nav.login() }) { Text(stringResource(R.string.report_user)) }; TextButton({ if (server.signedIn) block = true else nav.login() }) { Text(stringResource(R.string.block)) } } }
             }
         }

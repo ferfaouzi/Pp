@@ -106,7 +106,7 @@ private fun ListingContent(l: Listing, vm: ListingViewModel, nav: Nav) {
                     if (l.priceMode == PriceMode.NEGOTIABLE) Tag(stringResource(R.string.price_negotiable), icon = Icons.Rounded.Handshake)
                     if (l.delivery) Tag(stringResource(R.string.delivery), icon = Icons.Rounded.LocalShipping)
                 }
-                Text(l.title, style = MaterialTheme.typography.headlineSmall)
+                Text(natural(l.title), style = MaterialTheme.typography.headlineSmall)
                 if (l.kind == ListingKind.WANTED && l.hasPrice) Text(stringResource(R.string.budget), style = MaterialTheme.typography.labelMedium)
                 PriceBlock(l, big = true)
                 Place(l)
@@ -118,7 +118,7 @@ private fun ListingContent(l: Listing, vm: ListingViewModel, nav: Nav) {
                         val ok = vm.toggleCompare(); scope.launch { if (!ok) snack.showSnackbar(compareFull) else if (!inCompare && snack.showSnackbar(compareAdded, see, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) nav.open("compare") }
                     }, Modifier.weight(1f), if (inCompare) Icons.Rounded.CheckCircle else Icons.Rounded.Compare)
                 }
-                if (l.description.isNotBlank()) Column { Text(stringResource(R.string.description), style = MaterialTheme.typography.titleMedium); Spacer(Modifier.height(6.dp)); Text(l.description, style = MaterialTheme.typography.bodyLarge) }
+                if (l.description.isNotBlank()) Column { Text(stringResource(R.string.description), style = MaterialTheme.typography.titleMedium); Spacer(Modifier.height(6.dp)); Text(natural(l.description), style = MaterialTheme.typography.bodyLarge) }
                 if (l.defects.isNotBlank()) Notice(stringResource(R.string.defects) + stringResource(R.string.colon) + l.defects, tone = NoticeTone.WARNING)
                 Panel(Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.characteristics), style = MaterialTheme.typography.titleMedium); Spacer(Modifier.height(4.dp))
@@ -131,7 +131,7 @@ private fun ListingContent(l: Listing, vm: ListingViewModel, nav: Nav) {
                 }
                 Panel(Modifier.fillMaxWidth(), onClick = if (remote && server.configured) ({ nav.seller(l.sellerId) }) else null) { Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), Alignment.Center) { Icon(Icons.Rounded.Storefront, null, tint = MaterialTheme.colorScheme.primary) }
-                    Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Row(verticalAlignment = Alignment.CenterVertically) { Text(l.sellerName, Modifier.weight(1f, false), style = MaterialTheme.typography.titleSmall); if (l.sellerVerified) { Spacer(Modifier.width(6.dp)); Icon(Icons.Rounded.Verified, stringResource(R.string.verified), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary) } }
+                    Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) { Row(verticalAlignment = Alignment.CenterVertically) { Text(natural(l.sellerName), Modifier.weight(1f, false), style = MaterialTheme.typography.titleSmall); if (l.sellerVerified) { Spacer(Modifier.width(6.dp)); Icon(Icons.Rounded.Verified, stringResource(R.string.verified), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary) } }
                         Text(stringResource(if (l.isDemo) R.string.demo_seller else if (l.sellerVerified) R.string.verified_seller else if (remote) R.string.see_seller else R.string.phone_not_verified), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     if (remote && server.configured) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null)
                 } }
@@ -256,7 +256,7 @@ private fun ContactSheet(l: Listing, contact: ContactInfo?, onReveal: () -> Unit
     fun go(open: () -> Boolean) { if (open()) onRecord(kind, message) else ctx.toast(R.string.no_app) }
     ModalBottomSheet(onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding().imePadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.contact_person, l.sellerName), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.contact_person, natural(l.sellerName)), style = MaterialTheme.typography.titleLarge)
             val remote = !l.isDemo && !l.isMine; val phone = (contact?.phone ?: l.phone).takeIf { it.isNotBlank() }
             if (l.isDemo) Notice(stringResource(R.string.demo_no_phone))
             if (phone != null) PrimaryButton(stringResource(R.string.call_number, ltr(phone)), { if (!Contact.dial(ctx, phone)) ctx.toast(R.string.no_app) }, Modifier.fillMaxWidth(), Icons.Rounded.Call)

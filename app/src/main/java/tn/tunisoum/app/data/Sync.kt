@@ -179,10 +179,12 @@ class LiveSync @Inject constructor(private val engine: SyncEngine, private val b
     fun stop() { job?.cancel(); job = null }
 
     private suspend fun listen() {
-        var pause = 2_000L
+        var pause = 2_000L; var down = false
         while (true) {
-            val r = engine.events(25)
-            if (r is Outcome.Ok) { pause = 2_000L; continue }
+            // Après une panne, une lecture sans attente dit tout de suite que le serveur est revenu.
+            val r = engine.events(if (down) 0 else 25)
+            if (r is Outcome.Ok) { if (down) scheduler.kicks.trySend(Unit); down = false; pause = 2_000L; continue }
+            down = true
             if ((r as Outcome.Failed).code == Outcome.SIGNED_OUT) return
             // Attend le retour du réseau, ou réessaie de plus en plus rarement.
             withTimeoutOrNull(pause) { network.online.drop(1).filter { it }.first() }; pause = (pause * 2).coerceAtMost(60_000)

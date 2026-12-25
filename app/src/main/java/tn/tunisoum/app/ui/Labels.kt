@@ -1,5 +1,7 @@
 package tn.tunisoum.app.ui
 
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -28,6 +30,9 @@ fun lang(): String = when (LocalConfiguration.current.locales[0].language) { "ar
 
 /** Isole un montant ou une référence latine pour qu'il garde son ordre dans une phrase arabe. */
 fun ltr(s: String) = "\u2066$s\u2069"
+/** Texte écrit par une personne : dans l'interface arabe, il garde son propre sens de lecture, ponctuation comprise. */
+@Composable
+fun natural(s: String) = if (LocalLayoutDirection.current == LayoutDirection.Rtl && s.isNotEmpty()) s.lines().joinToString("\n") { "\u2068$it\u2069" } else s
 fun money(millimes: Long) = ltr(Money.format(millimes))
 
 @get:StringRes val ListingKind.label get() = when (this) {

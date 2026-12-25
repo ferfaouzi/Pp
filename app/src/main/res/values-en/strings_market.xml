@@ -101,7 +101,7 @@
     <string name="comment">Comment</string>
     <string name="reviews">Reviews</string>
     <string name="no_reviews">No reviews yet</string>
-    <string name="rating_value">%1$s out of 5 · %2$d reviews</string>
+    <string name="rating_value">%1$s out of 5 · Reviews: %2$d</string>
     <string name="member_since">Member since %1$s</string>
     <string name="see_seller">View profile and reviews</string>
     <string name="seller_listings">Their listings</string>

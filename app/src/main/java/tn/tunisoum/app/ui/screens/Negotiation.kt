@@ -84,9 +84,9 @@ fun MessagesScreen(nav: Nav, vm: TradeViewModel = hiltViewModel()) {
         if (!n.isNullOrEmpty()) { item { Text(stringResource(R.string.negotiations), style = MaterialTheme.typography.titleLarge) }
             items(n, key = { it.negotiation.id }) { r -> val g = r.negotiation; Panel(Modifier.fillMaxWidth(), onClick = { nav.negotiation(g.id) }) {
                 Row(verticalAlignment = Alignment.CenterVertically) { statusTag(g.status); if (!r.remote) { Spacer(Modifier.width(6.dp)); Tag(stringResource(R.string.notebook)) }; Spacer(Modifier.weight(1f)); Text(date(g.updatedAt), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                Text(g.listingTitle, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(vertical = 6.dp), maxLines = 2)
+                Text(natural(g.listingTitle), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(vertical = 6.dp), maxLines = 2)
                 Text(ltr("${g.last.quantity} × ${Money.format(g.last.unitMillimes)} = ${Money.format(g.last.totalMillimes)}"), style = MaterialTheme.typography.bodyMedium)
-                if (r.remote && g.status.isOpen) Text(if (g.last.by == g.iAm) stringResource(R.string.waiting_answer, r.peerName) else stringResource(R.string.your_answer), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
+                if (r.remote && g.status.isOpen) Text(if (g.last.by == g.iAm) stringResource(R.string.waiting_answer, natural(r.peerName)) else stringResource(R.string.your_answer), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
             } } }
         if (inq.isNotEmpty()) { item { Text(stringResource(R.string.prepared_requests), style = MaterialTheme.typography.titleLarge) }
             items(inq, key = { it.id }) { q -> Panel(Modifier.fillMaxWidth(), onClick = { nav.listing(q.listingId) }) {
@@ -107,7 +107,7 @@ fun NegotiationScreen(id: String, nav: Nav, vm: TradeViewModel = hiltViewModel()
         if (row == null || g == null) { if (loaded.isNotEmpty()) EmptyState(Icons.Rounded.SearchOff, stringResource(R.string.negotiation_missing), stringResource(R.string.negotiation_missing_body), Modifier.padding(pad), stringResource(R.string.back), { nav.back() }); return@AppScreen }
         val mine = g.last.by == g.iAm; val other = g.iAm.other()
         LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            item { listing?.let { ListingLine(it, { nav.listing(it.id) }) } ?: Text(g.listingTitle, style = MaterialTheme.typography.titleMedium) }
+            item { listing?.let { ListingLine(it, { nav.listing(it.id) }) } ?: Text(natural(g.listingTitle), style = MaterialTheme.typography.titleMedium) }
             if (!row.remote) item { Notice(stringResource(R.string.notebook_note)) }
             item { Panel(Modifier.fillMaxWidth()) {
                 statusTag(g.status); Spacer(Modifier.height(6.dp))
@@ -124,7 +124,7 @@ fun NegotiationScreen(id: String, nav: Nav, vm: TradeViewModel = hiltViewModel()
                     Surface(Modifier.fillMaxWidth(.84f), shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = if (me) 18.dp else 4.dp, bottomEnd = if (me) 4.dp else 18.dp), color = if (me) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer, border = if (me) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
                         Column(Modifier.padding(14.dp)) {
                             Text(stringResource(if (me) R.string.me else if (o.by == Party.SELLER) R.string.seller else R.string.buyer) + " · " + dateTime(o.at), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(ltr("${o.quantity} × ${Money.format(o.unitMillimes)}"), style = MaterialTheme.typography.titleMedium); if (o.conditions.isNotBlank()) Text(o.conditions, style = MaterialTheme.typography.bodyMedium)
+                            Text(ltr("${o.quantity} × ${Money.format(o.unitMillimes)}"), style = MaterialTheme.typography.titleMedium); if (o.conditions.isNotBlank()) Text(natural(o.conditions), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
@@ -162,7 +162,7 @@ fun NegotiationScreen(id: String, nav: Nav, vm: TradeViewModel = hiltViewModel()
 @Composable
 private fun RemoteActions(row: NegotiationRow, waiting: Boolean, busy: Boolean, onAccept: () -> Unit, onCounter: () -> Unit, onRefuse: () -> Unit, onCancel: () -> Unit, onDiscuss: () -> Unit, onOrder: () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
     val g = row.negotiation
-    if (g.status.isOpen && waiting) Notice(stringResource(R.string.waiting_answer, row.peerName), icon = Icons.Rounded.HourglassEmpty)
+    if (g.status.isOpen && waiting) Notice(stringResource(R.string.waiting_answer, natural(row.peerName)), icon = Icons.Rounded.HourglassEmpty)
     if (g.status.isOpen && !waiting) {
         Text(stringResource(R.string.your_answer), style = MaterialTheme.typography.titleMedium)
         PrimaryButton(stringResource(R.string.accept), onAccept, Modifier.fillMaxWidth(), Icons.Rounded.Check, !busy)

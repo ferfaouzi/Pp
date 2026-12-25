@@ -71,7 +71,7 @@ dependencies {
     implementation(libs.hilt.viewmodel.compose); implementation(libs.hilt.work); ksp(libs.hilt.ext.compiler)
     implementation(libs.room.runtime); implementation(libs.room.ktx); ksp(libs.room.compiler)
     implementation(libs.work.runtime); implementation(libs.datastore); implementation(libs.exif)
-    implementation(libs.coil.compose); implementation(libs.retrofit); implementation(libs.retrofit.serialization)
+    implementation(libs.coil.compose); implementation(libs.coil.network); implementation(libs.retrofit); implementation(libs.retrofit.serialization)
     implementation(libs.serialization.json); implementation(libs.coroutines.android); implementation(libs.reorderable)
 
     testImplementation(libs.junit); testImplementation(libs.robolectric); testImplementation(libs.coroutines.test)

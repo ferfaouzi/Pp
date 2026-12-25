@@ -309,7 +309,7 @@ private fun PreviewStep(l: Listing) {
     Notice(stringResource(if (!server.configured) R.string.publish_explain else if (server.signedIn) R.string.publish_online else R.string.need_account_publish), icon = Icons.Rounded.CloudUpload)
     if (server.configured && l.media.any { it.video }) Notice(stringResource(R.string.video_local))
     ListingCard(l, false, {}, {}, Modifier.fillMaxWidth(), large = true)
-    if (l.description.isNotBlank()) Text(l.description, style = MaterialTheme.typography.bodyLarge)
+    if (l.description.isNotBlank()) Text(natural(l.description), style = MaterialTheme.typography.bodyLarge)
     if (l.tiers.isNotEmpty()) Panel(Modifier.fillMaxWidth()) { l.tiers.forEach { KeyValue(stringResource(R.string.qty_and_more, it.minQty), money(it.unitMillimes)) } }
     Quality(l)
 }

@@ -199,7 +199,7 @@ class ChatViewModel @Inject constructor(handle: SavedStateHandle, private val ch
     val importing = MutableStateFlow(false)
     init { viewModelScope.launch { if (chat.observe(id).first() == null) chat.pull(); chat.pullMessages(id) } }
     /** Appelée seulement quand la conversation est à l'écran. */
-    suspend fun keepRead() { conversation.map { it?.unread ?: 0 }.distinctUntilChanged().collectLatest { if (it > 0) chat.markRead(id) } }
+    suspend fun keepRead() { conversation.map { (it?.unread ?: 0) to it?.lastAt }.distinctUntilChanged().collectLatest { (unread, _) -> if (unread > 0) chat.markRead(id) } }
     fun send(text: String) = viewModelScope.launch { chat.send(id, text) }
     fun sendPhoto(uri: Uri, bad: () -> Unit) = viewModelScope.launch { importing.value = true; val p = chat.importPhoto(uri); importing.value = false; if (p == null) bad() else chat.send(id, "", p) }
     fun retry(m: MessageRow) = viewModelScope.launch { chat.retry(m) }

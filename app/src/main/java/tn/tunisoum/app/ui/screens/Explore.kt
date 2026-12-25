@@ -190,7 +190,7 @@ fun CompareScreen(vm: BrowseViewModel, nav: Nav) {
                     Column {
                         Row { Spacer(Modifier.width(104.dp)); list.forEach { l -> Column(Modifier.width(150.dp).padding(end = 10.dp)) {
                             Box { ListingImage(l, Modifier.size(140.dp).clip(MaterialTheme.shapes.medium).clickable { nav.listing(l.id) }); FilledTonalIconButton({ vm.toggleCompare(l.id) }, Modifier.align(Alignment.TopEnd)) { Icon(Icons.Rounded.Close, stringResource(R.string.remove)) } }
-                            Text(l.title, style = MaterialTheme.typography.bodySmall, minLines = 3, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 8.dp))
+                            Text(natural(l.title), style = MaterialTheme.typography.bodySmall, minLines = 3, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 8.dp))
                         } } }
                         rows.filter { r -> r.second.any { it != "—" } }.forEach { (k, v) ->
                             val differs = v.toSet().size > 1

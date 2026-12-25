@@ -4,6 +4,8 @@ import android.net.Uri
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import tn.tunisoum.domain.*
 import java.time.Clock
 import java.util.UUID
@@ -80,10 +82,13 @@ class ChatRepository @Inject constructor(private val dao: ChatDao, private val b
     suspend fun retry(m: MessageRow) { dao.upsertMessages(listOf(m.copy(state = MessageState.PENDING, error = ""))); scheduler.schedule() }
     suspend fun discard(m: MessageRow) { if (m.state != MessageState.SENT) dao.deleteMessage(m.id) }
 
-    suspend fun pull(): Outcome<Unit> = backend.call { conversations() }.let { r -> when (r) {
+    /** Une relève et une lecture ne se croisent pas : sinon une liste demandée avant la lecture remettrait « non lu ». */
+    private val reading = Mutex()
+
+    suspend fun pull(): Outcome<Unit> = reading.withLock { backend.call { conversations() }.let { r -> when (r) {
         is Outcome.Failed -> r
         is Outcome.Ok -> { dao.merge(r.value); r.value.filter { it.unread > 0 }.map { pullMessages(it.id) }.firstOrNull { it is Outcome.Failed } ?: Outcome.Ok(Unit) }
-    } }
+    } } }
     /** `syncedTo` n'avance que par lecture : une réponse à notre propre envoi ne peut pas cacher un message reçu juste avant. */
     suspend fun pullMessages(id: String): Outcome<Unit> {
         while (true) {
@@ -98,8 +103,11 @@ class ChatRepository @Inject constructor(private val dao: ChatDao, private val b
             }
         }
     }
-    suspend fun markRead(id: String) {
-        val row = dao.get(id) ?: return; if (row.conversation.unread == 0) return
+    suspend fun markRead(id: String) = reading.withLock {
+        if ((dao.get(id) ?: return@withLock).conversation.unread == 0) return@withLock
+        // Seul ce qui est vraiment arrivé sur le téléphone est marqué comme lu.
+        if (pullMessages(id) is Outcome.Failed) return@withLock
+        val row = dao.get(id) ?: return@withLock
         backend.call { read(id, row.syncedTo) }.onOk { dao.get(id)?.let { r -> dao.upsert(r.copy(conversation = r.conversation.copy(unread = 0))) } }
     }
 

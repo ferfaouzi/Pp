@@ -39,7 +39,7 @@ fun AppScreen(title: String, onBack: (() -> Unit)?, actions: @Composable RowScop
     snackbar: SnackbarHostState? = null, content: @Composable (PaddingValues) -> Unit) {
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            TopAppBar(title = { Text(natural(title), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { if (onBack != null) IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) } }, actions = actions)
         },
         bottomBar = bottomBar, snackbarHost = { snackbar?.let { SnackbarHost(it) } }, content = content)
@@ -170,7 +170,7 @@ fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, modi
 fun KeyValue(key: String, value: String, strong: Boolean = false, color: Color = MaterialTheme.colorScheme.onSurface) =
     Row(Modifier.fillMaxWidth().padding(vertical = 7.dp)) {
         Text(key, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant); Spacer(Modifier.width(12.dp))
-        Text(value, Modifier.weight(1.2f), style = if (strong) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium, fontWeight = if (strong) FontWeight.Bold else FontWeight.Medium, color = color, textAlign = TextAlign.End)
+        Text(natural(value), Modifier.weight(1.2f), style = if (strong) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium, fontWeight = if (strong) FontWeight.Bold else FontWeight.Medium, color = color, textAlign = TextAlign.End)
     }
 
 /** Photo d'annonce ; sans photo, une vignette de catégorie remplace l'image sans prétendre montrer le produit. */
@@ -233,7 +233,7 @@ fun ListingCard(l: Listing, favorite: Boolean, onClick: () -> Unit, onFavorite: 
             Column(Modifier.padding(horizontal = 12.dp, vertical = 11.dp)) {
                 PriceBlock(l, big = large)
                 Spacer(Modifier.height(4.dp))
-                Text(l.title, style = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium, minLines = if (large) 1 else 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(natural(l.title), style = if (large) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium, minLines = if (large) 1 else 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(4.dp))
                 Place(l)
             }
@@ -251,7 +251,7 @@ fun ListingLine(l: Listing, onClick: () -> Unit, modifier: Modifier = Modifier, 
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box { ListingImage(l, Modifier.size(104.dp).clip(MaterialTheme.shapes.medium)); if (l.isDemo) DemoTag(Modifier.padding(6.dp)) else if (l.promoted) Tag(stringResource(R.string.promoted), MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.onTertiary, modifier = Modifier.padding(6.dp)) }
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text(l.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(natural(l.title), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(4.dp)); PriceBlock(l); Spacer(Modifier.height(3.dp)); Place(l)
             }
             trailing()

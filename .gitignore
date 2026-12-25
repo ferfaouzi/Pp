@@ -7,3 +7,4 @@ local.properties
 *.iml
 .kotlin/
 .DS_Store
+.env
