@@ -18,6 +18,8 @@ await check("un inconnu n'écrit pas", async () => !(await post("publish_listing
 await check("un inconnu n'envoie pas de photo", async () => !(await get("/storage/v1/object/photos/inconnu/x/hd.webp", { method: "POST", body: "x", headers: { "Content-Type": "image/webp" } })).ok);
 if (admin) {
   const page = async (p) => fetch(`${admin}/${p}`, { signal: AbortSignal.timeout(20000) });
+  // Une adresse Cloudflare toute neuve met parfois une à deux minutes à répondre.
+  for (let i = 0; i < 12; i++) { try { if ((await page("")).ok) break; } catch {} await new Promise((r) => setTimeout(r, 10000)); }
   await check("le tableau de bord s'ouvre", async () => { const r = await page(""); return r.ok && (await r.text()).includes("TUNISOUM"); });
   await check("il est relié à ce projet, avec la seule clé publique", async () => { const s = await (await page("config.js")).text(); return s.includes(url) && s.includes("sb_publishable_") && !/sb_secret_|eyJ/.test(s); });
   await check("ses en-têtes de sécurité sont actifs", async () => { const h = (await page("")).headers; return /default-src 'none'/.test(h.get("content-security-policy") ?? "") && h.get("x-frame-options") === "DENY"; });

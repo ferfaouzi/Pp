@@ -199,6 +199,8 @@ jobs:
           npx --yes "wrangler@$WRANGLER" pages deploy admin-web/dist --project-name="$PAGES" --branch=main --commit-dirty=true | tee deploy.log
           # L'adresse vient de la réponse de Cloudflare, elle n'est jamais devinée.
           url=$(grep -oE 'https://[a-z0-9.-]+\.pages\.dev' deploy.log | tail -1); [ -n "$url" ] || { echo "::error::Cloudflare n'a pas donné d'adresse"; exit 1; }
+          # Cloudflare donne l'adresse de cet envoi (https://1a2b3c4d.projet.pages.dev). L'adresse fixe est la même sans le premier morceau ; l'étape suivante l'ouvre vraiment.
+          url=$(sed -E 's#^https://[0-9a-f]{8}\.([^.]+\.pages\.dev)$#https://\1#' <<<"$url")
           echo "url=$url" >> "$GITHUB_OUTPUT"; echo "Tableau de bord : $url" >> "$GITHUB_STEP_SUMMARY"
       - name: Contrôle en ligne
         if: steps.ready.outputs.base
