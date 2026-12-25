@@ -30,7 +30,7 @@ Ktor (CIO), JDBC, HikariCP, PostgreSQL. Le module `:domain` est partagé : les m
 - Le numéro d'un vendeur n'est donné qu'à un compte connecté, avec une limite par jour.
 - Photos : JPEG vérifiées et ré-encodées ; une photo inutilisée est effacée.
 - Limites par adresse, par numéro et par compte. Annonces douteuses mises en vérification.
-- Rôles : `USER`, `MODERATOR`, `ADMIN`, `SUPERADMIN`. Chaque action d'administration est gardée dans l'historique.
+- Rôles : `USER`, `SUPPORT`, `MODERATOR`, `ADMIN`, `SUPERADMIN`. Chaque action d'administration est gardée dans l'historique.
 
 ## Photos
 Import : lecture réduite en mémoire, rotation EXIF, conversion sRGB, trois JPEG (2048, 1200 et 400 px). Le ré-encodage supprime les métadonnées, dont le GPS. L'alerte de flou est un conseil, jamais un blocage.

@@ -16,7 +16,7 @@
 ## Administrateur
 - **Page d'administration** : `https://votre-domaine/admin`, avec un numéro inscrit dans `ADMIN_PHONES`. Vue générale, annonces à vérifier, comptes, signalements, litiges, historique, exports CSV pour Excel.
 - **Annonces à vérifier** : paiement à l'avance (`ADVANCE_PAYMENT`), lien externe, produit interdit, numéro dans le texte ou plusieurs signalements. Un refus demande une raison, montrée au vendeur.
-- **Rôles** : un modérateur traite annonces et signalements ; un administrateur gère aussi les comptes et les litiges ; l'administrateur principal donne les rôles.
+- **Rôles** : le support consulte et traite les signalements ; un modérateur accepte, refuse et bloque ; un administrateur vérifie les vendeurs, tranche les litiges, met une annonce en avant et exporte ; l'administrateur principal donne les rôles.
 - **Catégories** : modifiez les tables de `tools/build_catalog.py`, lancez le script, recompilez. Aucun code Android à toucher. Le serveur utilise le même fichier : reconstruisez-le aussi.
 - **Prix externes** : Radar des prix, « Importer un CSV ». Colonnes :
 
