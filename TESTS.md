@@ -4,6 +4,8 @@ Dernier passage : 25 décembre 2026, version 1.2.0. « Exécuté » veut dire la
 
 ## Exécutés
 
+L'APK de l'émulateur différait de celui livré sur trois points : adresse locale en HTTP, clé de signature d'essai et HTTP autorisé.
+
 | Ensemble | Résultat | Où |
 |---|---|---|
 | Règles d'accès de la base (`supabase/tests/1-rls`) | 11 sur 11 | Machine de développement et GitHub Actions |
@@ -16,6 +18,7 @@ Dernier passage : 25 décembre 2026, version 1.2.0. « Exécuté » veut dire la
 | Ancien serveur Ktor | 41 sur 41 | Développement et GitHub |
 | Contrôle de mise en ligne (`check_online.mjs`) | 25 sur 25 | Contre le Supabase local seulement |
 | Bibliothèques comparées à OSV | 215, aucune faille connue | GitHub Actions |
+| APK minifié (R8) relié au Supabase local, émulateur Android 9 : inscription, recherche, 400 DT, contre-offre à 450 DT reçue en direct, accord, fermeture, relecture hors connexion | Réussi | Développement |
 | Analyse statique Android | 0 erreur, 36 avertissements | Les deux |
 
 Le résultat à jour est toujours sur la [page Actions](https://github.com/ferfaouzi/Pp/actions/workflows/ci.yml).

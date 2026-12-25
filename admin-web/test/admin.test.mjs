@@ -36,7 +36,10 @@ test("modération : une annonce suspecte est vue, refusée avec une raison, puis
   await p.screenshot({ path: `${shots}annonces.png`, fullPage: true });
   await card.locator("text=Refuser").click(); await p.fill("dialog textarea", "Demande d'argent avant livraison"); await p.click("dialog button[type=submit]"); await p.waitForFunction((x) => ![...document.querySelectorAll("article")].some((a) => a.textContent.includes(x)), title);
   assert.equal((await seller.ok("my_listings")).find((x) => x.listing.id === l.id).moderation, "REJECTED");
-  await p.click("text=Refusées"); await item(p, title).locator("text=Accepter").click(); await p.waitForSelector("text=C'est fait."); assert.equal((await seller.ok("my_listings")).find((x) => x.listing.id === l.id).moderation, "APPROVED");
+  await p.click("text=Refusées"); await item(p, title).locator("text=Accepter").click(); 
+  // Le « C'est fait. » du refus peut être encore affiché : c'est l'état enregistré qui compte.
+  let state; for (let i = 0; i < 50 && state !== "APPROVED"; i++) { await p.waitForTimeout(100); state = (await seller.ok("my_listings")).find((x) => x.listing.id === l.id).moderation; }
+  assert.equal(state, "APPROVED");
 });
 
 test("signalement, suspension et retour", async () => {
