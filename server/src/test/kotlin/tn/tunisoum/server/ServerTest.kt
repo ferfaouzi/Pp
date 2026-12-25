@@ -333,7 +333,7 @@ class ServerTest {
     @Test fun listingsExpireAndComeBack() = runBlocking<Unit> {
         val u = login(); val p = payload("Périmé Dormix"); val r = publish(u, p); assertTrue(r.expiresAt > clock.millis() + 59 * DAY)
         db.tx { exec("UPDATE listings SET expires_at = 1 WHERE id = ?", UUID.fromString(p.id)) }
-        val content = Content(db, Catalog.parse(File("../app/src/main/assets/catalog.json").readText()), clock); assertTrue(Listings(db, RateLimiter(db, clock), Events(db, Notifier(), clock), content, clock, "s").expire() >= 1)
+        val content = Content(db, Catalog.parse(File("../android/app/src/main/assets/catalog.json").readText()), clock); assertTrue(Listings(db, RateLimiter(db, clock), Events(db, Notifier(), clock), content, clock, "s").expire() >= 1)
         assertTrue(search("q=dormix").isEmpty()); assertEquals(404, req("GET", "/listings/${p.id}").code); assertTrue(req("GET", "/me/listings", token = u.token).to<List<RemoteListing>>().single().expired)
         assertEquals(EventType.LISTING, req("GET", "/notifications", token = u.token).to<NotificationPage>().items.first().type)
         publish(u, p.copy(version = p.version + 1, baseVersion = p.version)); assertEquals(1, search("q=dormix").size)
@@ -404,7 +404,7 @@ class ServerTest {
             "INSERT INTO users (id, phone, created_at, role) VALUES ('$a', '+21620000001', 1, 'USER'), ('$b', '+21620000002', 1, 'ADMIN'); INSERT INTO audit_log (actor_id, action, target, details, created_at) VALUES ('$b', 'X', 'y', '', 1); INSERT INTO events VALUES ('$a', 1, 'ORDER', 'r', 't', 1);" +
             "INSERT INTO listings (id, owner_id, version, kind, title, category, subcategory, governorate, price_mode, sale_mode, delivery, warranty, payload, search_title, search_text, moderation, created_at, updated_at) VALUES ('$l', '$a', 1, 'SELL', 'Ancienne', 'cars', '', 'sfax', 'FIXED', 'RETAIL', false, false, '{}', '', '', 'APPROVED', 1, 1);" +
             "INSERT INTO negotiations VALUES ('$n', '$l', 'Ancienne', '$b', '$a', 1000, '${json.encodeToString(offers)}', 'COUNTERED', 9, 1, 1)") }
-        Db(Config(u2, user, pass, "secret-de-test-secret-de-test-secret")).use { d -> d.migrate(); d.migrate(); val content = Content(d, Catalog.parse(File("../app/src/main/assets/catalog.json").readText()), clock); runBlocking { content.seed(); content.load() }
+        Db(Config(u2, user, pass, "secret-de-test-secret-de-test-secret")).use { d -> d.migrate(); d.migrate(); val content = Content(d, Catalog.parse(File("../android/app/src/main/assets/catalog.json").readText()), clock); runBlocking { content.seed(); content.load() }
             d.txNow { assertEquals(offers, list("SELECT * FROM offers WHERE negotiation_id = ? ORDER BY position", n) { NegotiationOffer(it.enum("by_party"), it.getInt("quantity"), it.getLong("unit"), it.getString("conditions"), it.getLong("created_at")) })
                 assertTrue(one("SELECT expires_at FROM listings WHERE id = ?", l) { it.getLong(1) }!! > clock.millis() + 50 * DAY); assertEquals(1, one("SELECT count(*) FROM notifications") { it.getInt(1) }); assertEquals(1, one("SELECT count(*) FROM audit_logs") { it.getInt(1) }); assertEquals(279, one("SELECT count(*) FROM delegations") { it.getInt(1) }) }
             assertTrue(content.can(Role.ADMIN, Permission.EXPORT)); assertFalse(content.can(Role.SUPPORT, Permission.EXPORT)) }

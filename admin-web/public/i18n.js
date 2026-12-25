@@ -6,7 +6,7 @@ sign_out|Se déconnecter|تسجيل الخروج
 email|Adresse e-mail|البريد الإلكتروني
 password|Mot de passe|كلمة المرور
 login_help|Le même compte que dans l'application. Il faut un rôle d'administration.|نفس حساب التطبيق. يلزم دور إداري.
-not_configured|Cette page n'est pas encore reliée à Supabase. Voir docs/DEPLOYMENT.md.|هذه الصفحة غير مربوطة بـ Supabase بعد. انظر docs/DEPLOYMENT.md.
+not_configured|Cette page n'est pas encore reliée à Supabase. Voir DEPLOYMENT.md.|هذه الصفحة غير مربوطة بـ Supabase بعد. انظر DEPLOYMENT.md.
 no_access|Ce compte n'a pas de rôle d'administration.|هذا الحساب ليس له دور إداري.
 other_lang|العربية|Français
 overview|Vue d'ensemble|نظرة عامة

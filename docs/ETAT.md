@@ -1,30 +1,31 @@
-# État au 25 décembre 2026 (1.1.0)
+# État au 25 décembre 2026 (1.2.0)
 
-## Fait et testé
+**Le code est prêt pour un pilote. La mise en ligne n'est pas faite** : elle attend les comptes et les clés du propriétaire ([DEPLOYMENT.md](../DEPLOYMENT.md)). Tous les essais « serveur » ont été faits sur un Supabase local.
+
+## Fait et essayé
 | Domaine | Preuve |
-| --- | --- |
-| Compte par téléphone, profil, déconnexion partout, export, suppression | tests serveur et bout en bout |
-| Publier, modifier, mettre en pause, supprimer, photos, prix de gros | tests serveur et bout en bout |
-| Envoi hors connexion, coupure, réponse perdue, sans doublon | tests avec relais réseau coupé |
-| Messagerie avec photos, blocage, signalement | bout en bout et parcours d'écran |
-| Offre, contre-offre, accord, commande, réception, avis | parcours d'écran en français, arabe et anglais |
-| Litiges, modération, rôles, exports CSV | tests serveur ; page d'administration ouverte et parcourue |
-| Reprise des données 1.0.0 | test de migration |
-| Installation Docker, HTTPS, sauvegarde, restauration | essai réel sur une machine de développement |
+|---|---|
+| Comptes par e-mail, profil, sessions, export, suppression | `2-scenario`, `EndToEndTest` |
+| Annonces, photos, gros et détail, prix par quantité, stock, expiration et remise en ligne | `2-scenario`, `EndToEndTest` |
+| Recherche, filtres, délégation, « Autour de moi » | `2-scenario`, `RepositoryTest` |
+| Favoris qui suivent le compte | `EndToEndTest` |
+| Messagerie avec photos, blocage, signalement, temps réel | `EndToEndTest`, `MarketScreensTest` |
+| Offre, contre-offre, accord, commande, réception, avis, litige | les trois ensembles |
+| Hors connexion, coupure, réponse perdue, conflit entre deux téléphones | `EndToEndTest` |
+| Tableau de bord, 12 pages, français et arabe | `admin-web/test` |
+| Alertes de quota, ménage des photos | `2-scenario` |
+| Sauvegarde et restauration | GitHub Actions |
+| Reprise des données 1.0.0 et 1.1.0 | `MigrationTest` |
 
-107 tests automatiques : 27 serveur, 54 application, 26 règles métier. Sur un émulateur Android 9, la version minifiée reliée au serveur a réussi connexion, annonces, photos, message et signalement.
+## Attend une action du propriétaire
+Mise en ligne, essai sur vrais téléphones, SMTP pour « mot de passe oublié », Firebase pour des notifications immédiates, recherche de marque, avis juridique (INPDP).
 
-## Pas encore fait
-- Windows et Web.
-- Notifications instantanées application fermée : il faut un compte Firebase.
-- Paiement, abonnements, packs : il faut un contrat avec un prestataire. Le champ « sponsorisé » existe, rien n'est vendu.
-- Recherche par photo et assistant en ligne : il faut une clé d'API et un budget.
-- Messages vocaux, documents et vidéos en ligne ; une vidéo reste sur le téléphone.
-- Appels d'offres, boutiques multi-vendeurs, négociation de plusieurs produits ensemble, suivi d'un transporteur.
-- Favoris synchronisés entre appareils, export PDF, catégories modifiables depuis l'administration.
-- Audit de sécurité externe, essai de charge, essai sur un vrai téléphone.
+## Pas fait
+- Paiement en ligne et abonnements : il faut un contrat avec un prestataire.
+- Vidéos en ligne : la base prévoit le réglage, l'envoi n'est pas écrit. Une vidéo reste sur le téléphone.
+- Assistant en ligne et recherche par photo : payants.
+- Messages vocaux, appels d'offres, boutiques à plusieurs vendeurs, suivi d'un transporteur.
+- Application Windows. Site public pour les acheteurs : seule l'administration est sur le Web.
 
-## Limites des essais
-- Aucun SMS réel n'a été envoyé : la passerelle n'est pas choisie.
-- Sous Robolectric, une boîte de dialogue avec champ de texte ne peut pas être testée (robolectric/robolectric#9043). Sur l'émulateur, elle fonctionne avec un clavier matériel ; avec le clavier à l'écran, l'affichage de l'émulateur s'est bloqué deux fois. À essayer sur un vrai téléphone.
-- Les taux de change en ligne n'ont pas pu être appelés depuis la machine de développement.
+## Bogue connu des essais
+Sous Robolectric, une fenêtre avec champ de texte ne peut pas être essayée (robolectric/robolectric#9043). À vérifier sur un vrai téléphone.

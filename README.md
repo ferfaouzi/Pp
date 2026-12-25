@@ -1,46 +1,54 @@
 # TUNISOUM 2027 — السوق بين يديك
 
-Application Android de petites annonces et de commerce pour la Tunisie : vendre, acheter, comparer, négocier, demander une consultation ou un transport. Prix en dinar tunisien. Arabe (RTL), français, anglais.
+Application Android de petites annonces et de commerce pour la Tunisie : vendre en détail ou en gros, chercher, comparer, négocier, commander. Prix en dinar tunisien. Arabe (de droite à gauche), français, anglais.
 
-Le dépôt contient l'application Android **et** son serveur (Ktor, PostgreSQL). Sans serveur configuré, l'application fonctionne entièrement sur le téléphone et les annonces restent « En attente d'envoi ». Avec le serveur : compte par code SMS, annonces visibles par tous, messagerie, négociation, commandes, avis, signalements et page d'administration. Aucun paiement n'est encaissé.
+Les données sont partagées entre les téléphones par **Supabase** (offre gratuite) et l'administration se fait depuis une **page Web** (Cloudflare Pages, offre gratuite). Budget visé : 0 DT par mois tant que l'usage reste sous les [quotas gratuits](FREE_TIER_LIMITS.md).
 
-## Compiler
+**TUNISOUM n'encaisse aucun paiement.** Une offre acceptée est un accord entre deux personnes, pas un paiement.
 
-JDK 17 ou plus récent, Android SDK 36.
+> **État.** Le code est écrit et essayé sur un Supabase local. La mise en ligne attend les comptes et les clés du propriétaire : voir [DEPLOYMENT.md](DEPLOYMENT.md). Tant qu'elle n'est pas faite, l'application s'ouvre et garde tout « en attente d'envoi » sur le téléphone.
+
+## Le dépôt
+
+| Dossier | Contenu |
+|---|---|
+| [`android/`](android) | Application (`app`) et règles métier en Kotlin pur (`domain`) |
+| [`supabase/`](supabase) | Migrations SQL, règles d'accès, réglages, essais |
+| [`admin-web/`](admin-web) | Tableau de bord statique, français et arabe, sans dépendance |
+| [`tools/`](tools) | Catalogue, délégations, images DEMO ; `tools/ci` : contrôles, sauvegarde, restauration |
+| [`server/`](server) | Ancien serveur Ktor, gardé et testé, plus utilisé par l'application |
+| [`.github/workflows/`](.github/workflows) | Vérification à chaque envoi, APK, publication depuis `main`, sauvegarde |
+
+## Documents
+
+[Audit](AUDIT.md) · [Mise en ligne](DEPLOYMENT.md) · [Guide en français](docs/GUIDE.md) · [دليل بالتونسي](docs/GUIDE-TN.md) · [Sécurité](SECURITY.md) · [Essais](TESTS.md) · [Quotas gratuits](FREE_TIER_LIMITS.md) · [API](docs/API.md) · [Architecture](docs/ARCHITECTURE.md) · [État](docs/ETAT.md) · [Changements](CHANGELOG.md)
+
+## Compiler et essayer
+
+Il faut JDK 21, Android SDK 36, Node 22 et Docker.
 
 ```
-./gradlew :app:assembleDebug        # APK : app/build/outputs/apk/debug/
-./gradlew :domain:test              # moteur métier
-./gradlew :server:test              # serveur ; demande TUNISOUM_TEST_DB
-./gradlew :app:testDebugUnitTest    # base, photos, thèmes, parcours écran, sans appareil (Robolectric)
-sh tools/ui_tests.sh                # les mêmes tests sur un émulateur ou un téléphone branché, avec captures
-./gradlew :app:lintDebug
+npm install -g supabase@3.8.0
+supabase start                                   # base locale, migrations comprises
+supabase status -o env                           # donne PUBLISHABLE_KEY (locale)
+export SUPABASE_PUBLISHABLE_KEY=sb_publishable_…
+
+node --test supabase/tests/1-rls.test.mjs supabase/tests/2-scenario.test.mjs
+(cd admin-web && npm ci && npm test)             # npx playwright install chromium la première fois
+
+cd android
+export TUNISOUM_TEST_SUPABASE_KEY=$SUPABASE_PUBLISHABLE_KEY
+./gradlew :domain:test :app:testDebugUnitTest :app:lintDebug
+./gradlew :app:assembleDebug                     # app/build/outputs/apk/debug/
 ```
 
-Les tests du serveur et les tests de bout en bout utilisent un vrai PostgreSQL, avec deux bases dont le nom contient `test`. **Leur contenu est effacé.**
+Les essais effacent tous les comptes de la base **locale**. Ils refusent une adresse en ligne. Sans `TUNISOUM_TEST_SUPABASE_KEY`, les essais à plusieurs téléphones sont ignorés, pas réussis.
 
-```
-export TUNISOUM_TEST_DB=jdbc:postgresql://127.0.0.1:5432/tunisoum_test
-export TUNISOUM_TEST_APP_DB=jdbc:postgresql://127.0.0.1:5432/tunisoum_test_app
-export TUNISOUM_TEST_DB_USER=tunisoum TUNISOUM_TEST_DB_PASSWORD=test
-```
+L'APK de test possède un réglage « Serveur de test » (Paramètres) : adresse et clé publique. L'APK signé n'accepte que l'adresse HTTPS donnée à la compilation par `SUPABASE_URL` et `SUPABASE_PUBLISHABLE_KEY` ([modèle](.env.example)).
 
-Sans ces variables, ces tests sont ignorés.
+## Données et droits
 
-Variables d'environnement facultatives, jamais à écrire dans le dépôt :
-
-| Variable | Effet |
-| --- | --- |
-| `TUNISOUM_API_URL` | Adresse HTTPS du serveur. Vide : aucun envoi. |
-| `TUNISOUM_KEYSTORE`, `TUNISOUM_KEYSTORE_PASSWORD`, `TUNISOUM_KEY_ALIAS`, `TUNISOUM_KEY_PASSWORD` | Signature de l'APK Release |
-
-## Organisation
-
-- `domain/` : règles métier en Kotlin pur, sans Android.
-- `server/` : API, base PostgreSQL, photos, page d'administration.
-- `app/` : interface Compose, base Room, photos, synchronisation.
-- `deploy/` : installation du serveur, sauvegarde, restauration.
-- `tools/` : génération du catalogue, des annonces DEMO et des images 3D.
-- `docs/` : [architecture](docs/ARCHITECTURE.md), [guide](docs/GUIDE.md), [installation du serveur](docs/DEPLOIEMENT.md), [état et tests](docs/ETAT.md), [changements](CHANGELOG.md).
-
-Le nom TUNISOUM n'a pas fait l'objet d'une recherche de marque.
+- Délégations et positions : © les contributeurs d'OpenStreetMap, licence ODbL. La mention doit rester visible.
+- Police IBM Plex Sans Arabic, licence OFL ([texte](docs/LICENCE-IBM-Plex-OFL.txt)).
+- Annonces DEMO : produits fictifs, images de synthèse, jamais envoyées au serveur ni comparées à de vrais prix.
+- Le nom TUNISOUM n'a pas fait l'objet d'une recherche de marque.

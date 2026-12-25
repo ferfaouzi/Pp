@@ -158,7 +158,7 @@ jobs:
         id: ready
         run: |
           missing=""; for v in SUPABASE_URL SUPABASE_PUBLISHABLE_KEY REF SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD BACKUP_PASSPHRASE; do [ -n "${!v}" ] || missing="$missing $v"; done
-          if [ -n "$missing" ]; then echo "::notice::Base non publiée, il manque :$missing"; echo "Base : **non publiée**. Il manque :$missing. Voir docs/DEPLOYMENT.md" >> "$GITHUB_STEP_SUMMARY"; else echo "base=1" >> "$GITHUB_OUTPUT"; fi
+          if [ -n "$missing" ]; then echo "::notice::Base non publiée, il manque :$missing"; echo "Base : **non publiée**. Il manque :$missing. Voir DEPLOYMENT.md" >> "$GITHUB_STEP_SUMMARY"; else echo "base=1" >> "$GITHUB_OUTPUT"; fi
           if [ -n "$missing" ] || [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "Tableau de bord : **non publié**, il manque des clés." >> "$GITHUB_STEP_SUMMARY"; else echo "admin=1" >> "$GITHUB_OUTPUT"; fi
       - name: Migrations en attente
         if: steps.ready.outputs.base
