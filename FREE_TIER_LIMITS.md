@@ -27,8 +27,8 @@ Estimation, à remplacer par vos vraies mesures dans la page « Photos et quotas
 
 | Photos par annonce | Annonces environ |
 |---|---|
-| 3 | 1 500 à 2 800 |
-| 6 (maximum réglé) | 750 à 1 400 |
+| 3 | 1 300 à 2 900 |
+| 6 (maximum réglé) | 650 à 1 400 |
 
 Le trafic compte aussi : ouvrir une annonce avec 3 grandes photos coûte environ 0,5 Mo, donc 5 Go permettent de l'ordre de 10 000 ouvertures par mois, hors photos déjà gardées sur le téléphone.
 
