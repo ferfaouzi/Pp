@@ -1,4 +1,44 @@
-# AUDIT : TUNISOUM 1.1.0 face à la mission « 2027 Premium »
+# AUDIT : TUNISOUM 1.1.0 face à la mission « Internet gratuit »
+
+Audit du 25 décembre 2026, avant la version 1.2.0. Il porte sur le code de `develop` et a été fait par lecture du code, du schéma et des essais. Les résultats d'exécution sont dans [TESTS.md](TESTS.md), l'état après correction dans [docs/ETAT.md](docs/ETAT.md). L'audit précédent (serveur Ktor) est conservé à la suite.
+
+## A. Ce qui est gardé, ce qui change
+
+| Partie | Constat | Décision |
+|---|---|---|
+| Android (Compose, Room, Hilt, WorkManager) | Réel et testé : 5 onglets, publication, négociation, messages, commandes, FR/AR/EN | Gardé. Seule la couche réseau change |
+| Règles métier `:domain` | Pures, testées, partagées | Gardées. La base applique les mêmes contrôles en SQL |
+| File d'envoi hors ligne | Une écriture reste « en attente » jusqu'à la réponse du serveur | Gardée |
+| Serveur Ktor | 41 essais réussis, jamais hébergé. Il exige une machine allumée en permanence | Gardé dans `/server`, plus utilisé par l'application |
+| Hébergement | Aucun. L'application publiée ne pouvait joindre personne | Supabase Free, PostgreSQL et RLS |
+| Connexion | Code par SMS, donc une passerelle payante | E-mail et mot de passe |
+| Administration | Page servie par Ktor | Page statique, Cloudflare Pages Free |
+
+## B. Défauts trouvés et corrections
+
+| N° | Gravité | Défaut | Correction |
+|---|---|---|---|
+| E1 | Bloquante | Aucun serveur accessible par Internet : deux téléphones ne partagent rien | Backend Supabase, essais à plusieurs comptes |
+| E2 | Bloquante | Pas de compte sans SMS | E-mail et mot de passe |
+| E3 | Haute | Deux téléphones du même compte : la modification la plus ancienne est perdue en silence | Version de base envoyée, refus `conflict`, la personne choisit |
+| E4 | Haute | Le numéro du vendeur est donné à toute personne connectée | Privé par défaut, montré avec l'accord du vendeur pour chaque annonce |
+| E5 | Moyenne | Photos JPEG jusqu'à 2 048 px : environ 5 fois trop lourdes pour 1 Go de stockage | WebP, 1 280 px, 600 Ko au plus, réglable |
+| E6 | Moyenne | Annonces sans fin, doublons, favoris sur un seul téléphone, catégories figées (D3, D4, D6, D7) | Dans la base et l'application |
+| E7 | Moyenne | Aucune surveillance des quotas gratuits | Relevé quotidien, alertes à 50, 75, 90 et 95 % |
+| E8 | Moyenne | Pas de liste de notifications, pas d'historique des annonces vues | Écrans ajoutés |
+
+## C. Obstacles et limites connus avant de commencer
+
+- **Pas d'e-mail automatique au début.** L'envoi inclus dans Supabase est limité à 2 e-mails par heure, vers les membres de l'équipe seulement. Le pilote fonctionne sans confirmation d'adresse ; « mot de passe oublié » demande un service SMTP (offres gratuites possibles).
+- **Mise en pause.** Un projet gratuit sans activité pendant une semaine est mis en pause. Il se relance à la main, les données restent.
+- **Pas de sauvegarde automatique** dans l'offre gratuite : un script et une procédure sont fournis.
+- **Le trafic sortant (5 Go par mois) ne se lit pas depuis la base.** Il se consulte dans le tableau de bord de Supabase ; l'application ne l'invente pas.
+- **Déploiement.** L'environnement où ce code est écrit ne peut pas joindre Supabase ni Cloudflare. Le déploiement se fait par GitHub Actions, avec les secrets saisis par le propriétaire.
+- **Jamais essayé sur un vrai téléphone** à ce jour.
+
+---
+
+# Audit précédent : TUNISOUM 1.1.0 face à la mission « 2027 Premium »
 
 Audit du 25 décembre 2026, fait sur la branche `develop` (commit `ee01606`), par lecture du code, du schéma SQL et des tests.
 « Réel » veut dire : le code existe, il est relié de l'écran à la base, et un test ou un essai l'exerce. Les résultats d'exécution sont dans [TESTS.md](TESTS.md) ; l'état après correction est dans [docs/ETAT.md](docs/ETAT.md).
