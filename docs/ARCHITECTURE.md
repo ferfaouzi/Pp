@@ -1,7 +1,7 @@
 # Architecture et choix techniques
 
 ## Principe
-Le téléphone est la source de vérité de l'utilisateur. Le serveur, quand il existera, confirme ; il ne sera jamais supposé avoir répondu.
+Les écrans lisent toujours la base du téléphone. Le serveur la remplit et confirme les envois ; il n'est jamais supposé avoir répondu.
 
 ```
 Compose (ui/) → ViewModel → Repositories (data/) → Room, DataStore, fichiers, Retrofit
@@ -17,22 +17,30 @@ Compose (ui/) → ViewModel → Repositories (data/) → Room, DataStore, fichie
 - **DEMO** : le drapeau `isDemo` suit la donnée partout. Une annonce réelle n'est jamais comparée à un prix DEMO.
 
 ## Synchronisation
-Publier écrit l'annonce (`QUEUED`) et une opération avec une clé d'idempotence `id:version`. `SyncWorker` envoie, puis passe à `SYNCED` seulement après une réponse 2xx ou 409. Erreurs 5xx et réseau : nouvel essai espacé. Refus 4xx : l'opération est gardée et n'est plus renvoyée.
+- **Annonces** : publier écrit l'annonce (`QUEUED`) et une opération `PUBLISH`, `PAUSE` ou `DELETE`. L'état passe à « en ligne » seulement après la réponse du serveur. `PUT /api/v1/listings/{id}` porte l'identifiant créé par le téléphone et une version : renvoyer la même version ne crée rien de plus.
+- **Réseau ou 5xx** : nouvel essai. **Refus 4xx** : l'opération est marquée refusée, la raison est affichée, « Réessayer » la relance. **401** : attente d'une connexion au compte.
+- **Messages** : même principe, l'identifiant du message vient du téléphone et l'ordre d'une conversation est gardé.
+- **Offres, accords et commandes** : jamais en file. Un accord engage ; il n'est affiché qu'une fois confirmé par le serveur.
+- **Réception** : attente longue `GET /events` application ouverte, `WorkManager` toutes les 15 minutes sinon. Le curseur n'avance que lorsque tout a été relu.
 
-Contrat attendu : `PUT /api/v1/listings/{id}` avec l'en-tête `Idempotency-Key`. Le numéro de téléphone n'est pas envoyé tant que l'authentification n'existe pas.
+## Serveur
+Ktor (CIO), JDBC, HikariCP, PostgreSQL. Le module `:domain` est partagé : les mêmes règles valident une annonce ou une offre des deux côtés. Ktor a remplacé FastAPI, prévu au départ, pour cette raison.
+- Migrations SQL dans `server/src/main/resources/db`.
+- Codes SMS et jetons enregistrés sous forme d'empreinte ; jeton d'accès court, jeton de renouvellement à usage unique.
+- Le numéro d'un vendeur n'est donné qu'à un compte connecté, avec une limite par jour.
+- Photos : JPEG vérifiées et ré-encodées ; une photo inutilisée est effacée.
+- Limites par adresse, par numéro et par compte. Annonces douteuses mises en vérification.
+- Rôles : `USER`, `MODERATOR`, `ADMIN`, `SUPERADMIN`. Chaque action d'administration est gardée dans l'historique.
 
 ## Photos
 Import : lecture réduite en mémoire, rotation EXIF, conversion sRGB, trois JPEG (2048, 1200 et 400 px). Le ré-encodage supprime les métadonnées, dont le GPS. L'alerte de flou est un conseil, jamais un blocage.
 
 ## Hypothèses prises
 - Android 8.0 (API 26) au minimum.
-- Pas de Paging 3 : les données sont locales et peu nombreuses. À ajouter avec la recherche serveur.
+- Recherche serveur par pages, gardées dans la base locale ; pas de Paging 3.
 - Un seul module `:app` organisé par paquets plutôt que vingt modules Gradle : plus rapide à compiler à ce stade.
 - Les images DEMO sont des rendus 3D de produits fictifs.
 - Taux de change : accès libre d'ExchangeRate-API, qui impose la mention affichée dans le convertisseur.
 
 ## Ajouter une source de prix
 Implémenter `PriceSource` et l'ajouter à la liste `external` de `PriceRadarRepository`. N'ajouter qu'une API officielle, un flux partenaire ou une source dont les conditions autorisent l'usage.
-
-## Phase 2 prévue
-FastAPI, PostgreSQL (montants en `BIGINT` millimes), stockage S3, comptes avec OTP. Les entités Room correspondent aux futures tables `listings`, `listing_media`, `price_tiers`, `negotiations`, `exchange_rates`, `external_price_records` et `sync_operations`.
