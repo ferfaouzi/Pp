@@ -1,1 +1,7 @@
-{ "name": "tunisoum-admin", "private": true, "type": "module", "scripts": { "build": "node build.mjs", "test": "node --test test/admin.test.mjs" } }
+{
+  "name": "tunisoum-admin",
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs", "test": "node --test --test-timeout=120000 test/admin.test.mjs" },
+  "devDependencies": { "playwright": "1.63.0" }
+}

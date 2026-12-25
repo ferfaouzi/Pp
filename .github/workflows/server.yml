@@ -1,0 +1,15 @@
+name: Serveur Ktor gardé
+# Ancien serveur, plus utilisé par l'application. Son image se construit seulement quand il change.
+on:
+  push:
+    paths: ["server/**", "android/domain/**", ".github/workflows/server.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f server/deploy/Dockerfile -t tunisoum-server .
