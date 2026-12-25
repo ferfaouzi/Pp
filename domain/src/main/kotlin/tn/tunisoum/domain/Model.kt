@@ -10,8 +10,8 @@ enum class Condition { NEW, VERY_GOOD, GOOD, REFURBISHED, TO_REPAIR, FOR_PARTS;
 enum class PriceUnit { PIECE, KG, LITRE, METRE, CARTON, PALLET, HOUR, JOB }
 enum class ContactChannel { CALL, WHATSAPP, SMS }
 
-/** DRAFT : brouillon. QUEUED : prête, en attente du serveur. SYNCED : en ligne, confirmée par le serveur. PAUSED : désactivée. REVIEW : reçue, un modérateur la vérifie. REJECTED : refusée. */
-enum class ListingStatus { DRAFT, QUEUED, SYNCED, PAUSED, REVIEW, REJECTED }
+/** DRAFT : brouillon. QUEUED : prête, en attente du serveur. SYNCED : en ligne, confirmée par le serveur. PAUSED : désactivée. REVIEW : reçue, un modérateur la vérifie. REJECTED : refusée. EXPIRED : durée de publication terminée. */
+enum class ListingStatus { DRAFT, QUEUED, SYNCED, PAUSED, REVIEW, REJECTED, EXPIRED }
 
 @Serializable
 data class MediaItem(
@@ -66,6 +66,12 @@ data class Listing(
     val promoted: Boolean = false,
     /** Raison donnée par le serveur ou le modérateur. */
     val statusNote: String = "",
+    /** Code INS de la délégation, vide si la personne ne l'a pas précisée. */
+    val delegation: String = "",
+    /** Plus petite quantité vendue, pour la vente en gros. */
+    val minQuantity: Int = 1,
+    /** Fin de publication donnée par le serveur ; 0 si inconnue. */
+    val expiresAt: Long = 0,
 ) {
     val cover get() = media.firstOrNull { !it.video }
     val hasPrice get() = priceMillimes != null && (priceMode == PriceMode.FIXED || priceMode == PriceMode.NEGOTIABLE)
@@ -74,7 +80,7 @@ data class Listing(
 
 enum class ListingIssue(val step: Int) {
     CATEGORY_MISSING(1), TITLE_TOO_SHORT(3), PRICE_MISSING(4), TIERS_INVALID(4), OLD_PRICE_INVALID(4),
-    QUANTITY_INVALID(5), LOCATION_MISSING(6), NAME_MISSING(7), PHONE_INVALID(7)
+    QUANTITY_INVALID(5), MIN_QUANTITY_INVALID(5), LOCATION_MISSING(6), NAME_MISSING(7), PHONE_INVALID(7)
 }
 
 object ListingValidator {
@@ -103,6 +109,7 @@ object ListingValidator {
             Pricing.validateTiers(l.priceMillimes, l.tiers) != null) add(ListingIssue.TIERS_INVALID)
         if (l.oldPriceMillimes != null && l.priceMillimes != null && l.oldPriceMillimes <= l.priceMillimes) add(ListingIssue.OLD_PRICE_INVALID)
         if (l.quantity != null && l.quantity < 1) add(ListingIssue.QUANTITY_INVALID)
+        if (l.minQuantity < 1 || (l.quantity != null && l.quantity >= 1 && l.minQuantity > l.quantity)) add(ListingIssue.MIN_QUANTITY_INVALID)
         if (l.governorate.isBlank()) add(ListingIssue.LOCATION_MISSING)
         if (l.sellerName.isBlank()) add(ListingIssue.NAME_MISSING)
         if (normalizePhone(l.phone) == null) add(ListingIssue.PHONE_INVALID)

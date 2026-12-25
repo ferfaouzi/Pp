@@ -15,16 +15,26 @@ class Events(private val db: Db, private val notifier: Notifier, private val clo
     /** Le compteur par personne est verrouillé jusqu'à la validation : aucun numéro ne peut être sauté par un lecteur. */
     fun Connection.emit(user: UUID, type: EventType, ref: String, title: String) {
         if (one("SELECT 1 FROM users WHERE id = ? AND deleted_at IS NULL", user) { 1 } == null) return
-        val id = one("INSERT INTO event_counters VALUES (?, 1) ON CONFLICT (user_id) DO UPDATE SET last = event_counters.last + 1 RETURNING last", user) { it.getLong(1) }!!
-        exec("INSERT INTO events VALUES (?, ?, ?, ?, ?, ?)", user, id, type, ref, title.take(160), clock.millis())
+        val id = one("INSERT INTO notification_counters VALUES (?, 1) ON CONFLICT (user_id) DO UPDATE SET last = notification_counters.last + 1 RETURNING last", user) { it.getLong(1) }!!
+        exec("INSERT INTO notifications VALUES (?, ?, ?, ?, ?, ?)", user, id, type, ref, title.take(160), clock.millis())
     }
     fun wake(vararg users: UUID) = notifier.wake(users.toList())
 
     private suspend fun read(user: UUID, since: Long): EventPage = db.tx {
-        val e = list("SELECT * FROM events WHERE user_id = ? AND id > ? ORDER BY id LIMIT 200", user, since) { UserEvent(it.getLong("id"), it.enum("type"), it.getString("ref"), it.getString("title"), it.getLong("created_at")) }
+        val e = list("SELECT * FROM notifications WHERE user_id = ? AND id > ? ORDER BY id LIMIT 200", user, since) { UserEvent(it.getLong("id"), it.enum("type"), it.getString("ref"), it.getString("title"), it.getLong("created_at")) }
         // since = -1 : l'appareil démarre et veut seulement savoir où il en est.
-        EventPage(if (since < 0) emptyList() else e, e.lastOrNull()?.id?.takeIf { since >= 0 } ?: if (since < 0) one("SELECT last FROM event_counters WHERE user_id = ?", user) { it.getLong(1) } ?: 0 else since)
+        EventPage(if (since < 0) emptyList() else e, e.lastOrNull()?.id?.takeIf { since >= 0 } ?: if (since < 0) one("SELECT last FROM notification_counters WHERE user_id = ?", user) { it.getLong(1) } ?: 0 else since)
     }
+    suspend fun last(user: UUID): Long = db.tx { one("SELECT last FROM notification_counters WHERE user_id = ?", user) { it.getLong(1) } ?: 0 }
+    /** Attend un signal pour cette personne ; faux si rien n'est venu à temps (un autre serveur a pu écrire). */
+    suspend fun await(user: UUID, ms: Long): Boolean = withTimeoutOrNull(ms) { notifier.signals.filter { it == user }.first() } != null
+
+    suspend fun page(c: Caller, before: Long?, limit: Int): NotificationPage = db.tx {
+        val l = list("SELECT * FROM notifications WHERE user_id = ? AND id < ? ORDER BY id DESC LIMIT ?", c.id, before ?: Long.MAX_VALUE, limit + 1) { NotificationItem(it.getLong("id"), it.enum("type"), it.getString("ref"), it.getString("title"), it.getLong("created_at"), it.longOrNull("read_at") != null) }
+        NotificationPage(l.take(limit), one("SELECT count(*) FROM notifications WHERE user_id = ? AND read_at IS NULL", c.id) { it.getInt(1) }!!, if (l.size > limit) l[limit - 1].id else null)
+    }
+    suspend fun read(c: Caller, upTo: Long) = db.tx<Unit> { exec("UPDATE notifications SET read_at = ? WHERE user_id = ? AND id <= ? AND read_at IS NULL", clock.millis(), c.id, upTo) }
+
     suspend fun poll(c: Caller, since: Long, waitMs: Long): EventPage {
         val end = clock.millis() + waitMs
         while (true) {
@@ -33,7 +43,7 @@ class Events(private val db: Db, private val notifier: Notifier, private val clo
             withTimeoutOrNull(minOf(left, 5_000)) { notifier.signals.filter { it == c.id }.first() }
         }
     }
-    suspend fun cleanup() = db.tx { exec("DELETE FROM events WHERE created_at < ?", clock.millis() - 60 * DAY); exec("DELETE FROM listing_hits WHERE day < ?", (clock.millis() / DAY).toInt() - 365); exec("DELETE FROM otp_codes WHERE expires_at < ?", clock.millis()); exec("DELETE FROM sessions WHERE refresh_expires_at < ?", clock.millis()) }
+    suspend fun cleanup() = db.tx { exec("DELETE FROM notifications WHERE created_at < ?", clock.millis() - 60 * DAY); exec("DELETE FROM listing_hits WHERE day < ?", (clock.millis() / DAY).toInt() - 365); exec("DELETE FROM advertisement_hits WHERE day < ?", (clock.millis() / DAY).toInt() - 365); exec("DELETE FROM otp_codes WHERE expires_at < ?", clock.millis()); exec("DELETE FROM sessions WHERE refresh_expires_at < ?", clock.millis()) }
 }
 
 class Trade(private val db: Db, private val limits: RateLimiter, private val events: Events, private val clock: Clock) {
@@ -42,10 +52,14 @@ class Trade(private val db: Db, private val limits: RateLimiter, private val eve
         fun forUser(u: UUID): RemoteNegotiation { val me = party(u)!!; val buying = me == Party.BUYER
             return RemoteNegotiation(n.id, n.listingId, n.listingTitle, n.initialUnitMillimes, n.offers, n.status, n.expiresAt, n.updatedAt, me, (if (buying) seller else buyer).toString(), if (buying) sellerName else buyerName, order?.toString()) }
     }
-    private val negSql = """SELECT n.*, o.id AS order_id, b.name AS bn, b.shop AS bs, s.name AS sn, s.shop AS ss FROM negotiations n JOIN users b ON b.id = n.buyer_id JOIN users s ON s.id = n.seller_id LEFT JOIN orders o ON o.negotiation_id = n.id"""
+    private val negSql = """SELECT n.*, (SELECT json_agg(json_build_object('by', f.by_party, 'quantity', f.quantity, 'unitMillimes', f.unit, 'conditions', f.conditions, 'at', f.created_at) ORDER BY f.position) FROM offers f WHERE f.negotiation_id = n.id) AS offers, o.id AS order_id, b.name AS bn, b.shop AS bs, s.name AS sn, s.shop AS ss FROM negotiations n JOIN users b ON b.id = n.buyer_id JOIN users s ON s.id = n.seller_id LEFT JOIN orders o ON o.negotiation_id = n.id"""
     private fun neg(r: ResultSet) = Neg(NegotiationEngine.effective(Negotiation(r.uuid("id").toString(), r.uuid("listing_id").toString(), r.getString("listing_title"), r.longOrNull("initial_unit"), json.decodeFromString(r.getString("offers")),
         r.enum("status"), r.getLong("expires_at"), r.getLong("updated_at")), clock.millis()), r.uuid("buyer_id"), r.uuid("seller_id"), r.getObject("order_id", UUID::class.java), r.getString("bs").ifBlank { r.getString("bn") }, r.getString("ss").ifBlank { r.getString("sn") })
-    private fun Connection.neg(id: UUID, c: Caller): Neg = one("$negSql WHERE n.id = ? AND (n.buyer_id = ? OR n.seller_id = ?) FOR UPDATE OF n", id, c.id, c.id, map = ::neg) ?: notFound()
+    /** Verrouille d'abord, lit ensuite : dans une seule requête, les offres seraient celles d'avant l'attente du verrou. */
+    private fun Connection.neg(id: UUID, c: Caller): Neg {
+        one("SELECT 1 FROM negotiations WHERE id = ? AND (buyer_id = ? OR seller_id = ?) FOR UPDATE", id, c.id, c.id) { 1 } ?: notFound()
+        return one("$negSql WHERE n.id = ?", id, map = ::neg)!!
+    }
 
     private fun Connection.openListing(id: UUID, c: Caller): Pair<UUID, Listing> {
         val l = one("SELECT l.owner_id, l.payload FROM listings l JOIN users u ON u.id = l.owner_id WHERE l.id = ? AND ${Accounts.PUBLIC_LISTING} AND NOT u.blocked", id) { it.uuid("owner_id") to json.decodeFromString<ListingPayload>(it.getString("payload")).toListing() } ?: notFound()
@@ -67,28 +81,34 @@ class Trade(private val db: Db, private val limits: RateLimiter, private val eve
             one("SELECT 1 FROM users WHERE id = ? FOR UPDATE", c.id) { 1 }
             if (one("SELECT 1 FROM negotiations WHERE listing_id = ? AND buyer_id = ? AND status IN ('PENDING','COUNTERED') AND expires_at > ?", listing, c.id, clock.millis()) { 1 } != null) fail(HttpStatusCode.Conflict, "already_negotiating")
             val n = NegotiationEngine.start(r.id, l, r.quantity, r.unitMillimes, text(r.conditions), clock.millis()).orFail()
-            exec("INSERT INTO negotiations VALUES (?,?,?,?,?,?,?::jsonb,?,?,?,?)", id, listing, l.title, c.id, seller, n.initialUnitMillimes, json.encodeToString(n.offers), n.status, n.expiresAt, clock.millis(), clock.millis())
+            exec("INSERT INTO negotiations (id, listing_id, listing_title, buyer_id, seller_id, initial_unit, status, expires_at, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)", id, listing, l.title, c.id, seller, n.initialUnitMillimes, n.status, n.expiresAt, clock.millis(), clock.millis())
+            offer(id, n); trace(id, c, "START", null, n)
             with(events) { emit(seller, EventType.NEGOTIATION, r.id, l.title) }
             neg(id, c)
         }
         events.wake(done.seller, done.buyer); return done.forUser(c.id)
     }
+    private fun Connection.offer(id: UUID, n: Negotiation) = n.last.let { exec("INSERT INTO offers (negotiation_id, position, by_party, quantity, unit, conditions, created_at) VALUES (?,?,?,?,?,?,?)", id, n.offers.size, it.by, it.quantity, it.unitMillimes, it.conditions, it.at) }
+    private fun Connection.trace(id: UUID, c: Caller, action: String, from: NegotiationStatus?, n: Negotiation) = exec("INSERT INTO offer_history (negotiation_id, actor_id, action, from_status, to_status, offers, created_at) VALUES (?,?,?,?,?,?,?)", id, c.id, action, from, n.status, n.offers.size, clock.millis())
     private fun text(s: String) = s.trim().also { if (it.length > 500) fail(HttpStatusCode.UnprocessableEntity, "invalid", listOf("conditions")) }
     private fun NegotiationResult.orFail(): Negotiation = when (this) { is NegotiationResult.Ok -> negotiation
         is NegotiationResult.Error -> fail(if (reason == NegotiationResult.Reason.INVALID_OFFER) HttpStatusCode.UnprocessableEntity else HttpStatusCode.Conflict, reason.name.lowercase()) }
 
     enum class Answer { COUNTER, ACCEPT, REFUSE, CANCEL }
-    suspend fun answer(c: Caller, id: UUID, a: Answer, offer: OfferRequest?, confirmed: Boolean): RemoteNegotiation {
+    suspend fun answer(c: Caller, id: UUID, a: Answer, offer: OfferRequest?, confirmed: Boolean, seen: Int? = null): RemoteNegotiation {
         limits.check("nego:${c.id}", 300, DAY); val now = clock.millis()
         val done = db.tx {
             val g = neg(id, c); val me = g.party(c.id)!!
             with(Accounts) { if ((a == Answer.COUNTER || a == Answer.ACCEPT) && areBlocked(g.buyer, g.seller)) fail(HttpStatusCode.Forbidden, "blocked_user") }
+            // Répondre à une offre que l'écran n'a pas encore montrée serait un accord sur un autre prix.
+            if (seen != null && seen != g.n.offers.size) fail(HttpStatusCode.Conflict, "offer_changed")
             val n = when (a) {
                 Answer.COUNTER -> NegotiationEngine.counter(g.n, me, offer!!.quantity, offer.unitMillimes, text(offer.conditions), now)
                 Answer.ACCEPT -> NegotiationEngine.accept(g.n, me, confirmed, now); Answer.REFUSE -> NegotiationEngine.refuse(g.n, me, now); Answer.CANCEL -> NegotiationEngine.cancel(g.n, now)
             }.orFail()
             if (n.offers.size > 60) fail(HttpStatusCode.Conflict, "too_many_offers")
-            exec("UPDATE negotiations SET offers = ?::jsonb, status = ?, expires_at = ?, updated_at = ? WHERE id = ?", json.encodeToString(n.offers), n.status, n.expiresAt, now, id)
+            if (a == Answer.COUNTER) offer(id, n); trace(id, c, a.name, g.n.status, n)
+            exec("UPDATE negotiations SET status = ?, expires_at = ?, updated_at = ? WHERE id = ?", n.status, n.expiresAt, now, id)
             with(events) { emit(if (me == Party.BUYER) g.seller else g.buyer, EventType.NEGOTIATION, id.toString(), n.listingTitle) }
             neg(id, c)
         }
@@ -126,8 +146,8 @@ class Trade(private val db: Db, private val limits: RateLimiter, private val eve
         if (r.action == OrderAction.DISPUTE && r.note.isBlank()) fail(HttpStatusCode.UnprocessableEntity, "reason_required")
         val o = db.tx {
             val o = order(id, c.id); val next = OrderEngine.next(o.status, r.action, o.iAm) ?: fail(HttpStatusCode.Conflict, "not_allowed")
-            if (r.action == OrderAction.CONFIRM) stock(uuid(o.listingId), -o.quantity)
-            if (r.action == OrderAction.CANCEL && o.status == OrderStatus.CONFIRMED) stock(uuid(o.listingId), o.quantity)
+            if (r.action == OrderAction.CONFIRM) stock(uuid(o.listingId), -o.quantity, id, c.id)
+            if (r.action == OrderAction.CANCEL && o.status == OrderStatus.CONFIRMED) stock(uuid(o.listingId), o.quantity, id, c.id)
             exec("UPDATE orders SET status = ?, events = ?::jsonb, updated_at = ? WHERE id = ?", next, json.encodeToString(o.events + OrderEvent(r.action.name, o.iAm, r.note.trim(), now)), now, id)
             with(events) { emit(uuid(o.peerId), EventType.ORDER, id.toString(), o.listingTitle) }
             order(id, c.id)
@@ -135,10 +155,11 @@ class Trade(private val db: Db, private val limits: RateLimiter, private val eve
         events.wake(uuid(o.peerId), c.id); return o
     }
     /** Le stock n'est réservé qu'à la confirmation du vendeur. Une annonce sans quantité n'est pas suivie. */
-    private fun Connection.stock(listing: UUID, delta: Int) {
+    private fun Connection.stock(listing: UUID, delta: Int, order: UUID, actor: UUID) {
         val q = one("SELECT quantity FROM listings WHERE id = ? FOR UPDATE", listing) { it.longOrNull("quantity") } ?: return
         if (q + delta < 0) fail(HttpStatusCode.Conflict, "not_enough_stock")
         exec("UPDATE listings SET quantity = ?, payload = jsonb_set(payload, '{quantity}', to_jsonb(?::int)), updated_at = ? WHERE id = ? AND removed_at IS NULL", (q + delta).toInt(), (q + delta).toInt(), clock.millis(), listing)
+        exec("INSERT INTO inventory_movements (listing_id, delta, quantity_after, reason, order_id, actor_id, created_at) VALUES (?,?,?,?,?,?,?)", listing, delta, (q + delta).toInt(), if (delta < 0) "ORDER" else "ORDER_CANCELLED", order, actor, clock.millis())
     }
 
     suspend fun review(c: Caller, id: UUID, r: ReviewRequest) {

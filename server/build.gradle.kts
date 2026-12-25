@@ -12,7 +12,7 @@ dependencies {
     implementation(project(":domain"))
     implementation(libs.serialization.json); implementation(libs.coroutines.core)
     implementation(libs.ktor.server.core); implementation(libs.ktor.server.cio); implementation(libs.ktor.server.content)
-    implementation(libs.ktor.server.status); implementation(libs.ktor.server.headers); implementation(libs.ktor.json)
+    implementation(libs.ktor.server.status); implementation(libs.ktor.server.headers); implementation(libs.ktor.json); implementation(libs.ktor.server.websockets); implementation(libs.bouncycastle)
     implementation(libs.hikari); implementation(libs.postgresql); runtimeOnly(libs.logback)
     testImplementation(libs.junit)
 }

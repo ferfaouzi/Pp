@@ -31,13 +31,16 @@ fun uuid(s: String?): UUID = try { UUID.fromString(s!!).also { if (it.toString()
 data class Config(
     val dbUrl: String, val dbUser: String, val dbPassword: String, val secret: String, val port: Int = 8080, val mediaDir: String = "media",
     val adminPhones: Set<String> = emptySet(), val smsUrl: String? = null, val smsToken: String? = null, val devCodes: Boolean = false, val trustProxy: Boolean = false,
+    /** Sans passerelle SMS : inscription par mot de passe, numéro affiché comme non vérifié. */
+    val openSignup: Boolean = false, val environment: String = "development", val maxPerMinute: Int = 1200,
 ) {
-    init { require(secret.length >= 32) { "TUNISOUM_SECRET doit contenir au moins 32 caractères" } }
+    init { require(secret.length >= 32) { "TUNISOUM_SECRET doit contenir au moins 32 caractères" }; require(!(environment == "production" && devCodes)) { "TUNISOUM_DEV_CODES est interdit en production" } }
     companion object {
         fun fromEnv(env: Map<String, String> = System.getenv()): Config {
             fun need(k: String) = env[k]?.takeIf { it.isNotBlank() } ?: error("Variable d'environnement manquante : $k")
             return Config(need("TUNISOUM_DB_URL"), need("TUNISOUM_DB_USER"), need("TUNISOUM_DB_PASSWORD"), need("TUNISOUM_SECRET"), env["PORT"]?.toInt() ?: 8080, env["TUNISOUM_MEDIA_DIR"] ?: "media",
-                env["TUNISOUM_ADMIN_PHONES"].orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet(), env["TUNISOUM_SMS_URL"]?.ifBlank { null }, env["TUNISOUM_SMS_TOKEN"], env["TUNISOUM_DEV_CODES"] == "1", env["TUNISOUM_TRUST_PROXY"] == "1")
+                env["TUNISOUM_ADMIN_PHONES"].orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet(), env["TUNISOUM_SMS_URL"]?.ifBlank { null }, env["TUNISOUM_SMS_TOKEN"], env["TUNISOUM_DEV_CODES"] == "1", env["TUNISOUM_TRUST_PROXY"] == "1",
+                env["TUNISOUM_OPEN_SIGNUP"] == "1", env["TUNISOUM_ENV"]?.ifBlank { null } ?: "development", env["TUNISOUM_MAX_PER_MINUTE"]?.toIntOrNull() ?: 1200)
         }
     }
 }
@@ -52,7 +55,7 @@ class Db(config: Config) : AutoCloseable {
 
     /** Migrations numérotées, appliquées une seule fois chacune, sous verrou si plusieurs serveurs démarrent ensemble. */
     fun migrate() = txNow {
-        run("SELECT pg_advisory_xact_lock(727274)"); run("CREATE TABLE IF NOT EXISTS schema_migrations (version int PRIMARY KEY, checksum text NOT NULL)")
+        lock(727274); run("CREATE TABLE IF NOT EXISTS schema_migrations (version int PRIMARY KEY, checksum text NOT NULL)")
         val done = list("SELECT version, checksum FROM schema_migrations") { it.getInt(1) to it.getString(2) }.toMap()
         MIGRATIONS.forEachIndexed { i, name ->
             val sql = Db::class.java.getResource("/db/$name")!!.readText(); val sum = sha256(sql)
@@ -61,10 +64,11 @@ class Db(config: Config) : AutoCloseable {
         }
     }
     override fun close() = ds.close()
-    private companion object { val MIGRATIONS = listOf("V1__init.sql") }
+    private companion object { val MIGRATIONS = listOf("V1__init.sql", "V2__premium.sql") }
 }
 
 private fun Connection.run(sql: String) = createStatement().use { it.execute(sql) }
+fun Connection.lock(key: Int) = run("SELECT pg_advisory_xact_lock($key)")
 private fun PreparedStatement.bind(args: Array<out Any?>) = args.forEachIndexed { i, a -> when (a) { null -> setNull(i + 1, Types.NULL); is Enum<*> -> setString(i + 1, a.name); else -> setObject(i + 1, a) } }
 /** Toutes les valeurs passent par des paramètres liés, jamais par concaténation. */
 fun <T> Connection.list(sql: String, vararg args: Any?, map: (ResultSet) -> T): List<T> = prepareStatement(sql).use { s -> s.bind(args); s.executeQuery().use { r -> buildList { while (r.next()) add(map(r)) } } }

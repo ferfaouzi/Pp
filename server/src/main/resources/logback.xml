@@ -1,4 +1,6 @@
 <configuration>
-  <appender name="OUT" class="ch.qos.logback.core.ConsoleAppender"><encoder><pattern>%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level %logger{20} %msg%n</pattern></encoder></appender>
-  <root level="INFO"><appender-ref ref="OUT"/></root>
+  <!-- TUNISOUM_LOG=TEXT pour lire à l'œil nu ; JSON par défaut, une ligne par événement. -->
+  <appender name="JSON" class="ch.qos.logback.core.ConsoleAppender"><encoder class="ch.qos.logback.classic.encoder.JsonEncoder"><withContext>false</withContext><withSequenceNumber>false</withSequenceNumber></encoder></appender>
+  <appender name="TEXT" class="ch.qos.logback.core.ConsoleAppender"><encoder><pattern>%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level %logger{20} %msg %kvp%n</pattern></encoder></appender>
+  <root level="INFO"><appender-ref ref="${TUNISOUM_LOG:-JSON}"/></root>
 </configuration>

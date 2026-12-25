@@ -67,9 +67,11 @@ ktor-server-cio = { module = "io.ktor:ktor-server-cio-jvm", version.ref = "ktor"
 ktor-server-content = { module = "io.ktor:ktor-server-content-negotiation-jvm", version.ref = "ktor" }
 ktor-server-status = { module = "io.ktor:ktor-server-status-pages-jvm", version.ref = "ktor" }
 ktor-server-headers = { module = "io.ktor:ktor-server-default-headers-jvm", version.ref = "ktor" }
+ktor-server-websockets = { module = "io.ktor:ktor-server-websockets-jvm", version.ref = "ktor" }
 ktor-json = { module = "io.ktor:ktor-serialization-kotlinx-json-jvm", version.ref = "ktor" }
 hikari = { module = "com.zaxxer:HikariCP", version = "6.3.0" }
 postgresql = { module = "org.postgresql:postgresql", version = "42.7.8" }
+bouncycastle = { module = "org.bouncycastle:bcprov-jdk18on", version = "1.82" }
 logback = { module = "ch.qos.logback:logback-classic", version = "1.5.18" }
 
 [plugins]

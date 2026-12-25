@@ -14,15 +14,19 @@ data class LocalizedText(val fr: String, val ar: String, val en: String) {
 data class AttributeDef(val id: String, val name: LocalizedText, val hint: String = "", val numeric: Boolean = false, val inTitle: Boolean = false)
 
 @Serializable
-data class Subcategory(val id: String, val name: LocalizedText, val attributes: List<String> = emptyList(), val photoGuide: String? = null)
+data class Subcategory(val id: String, val name: LocalizedText, val attributes: List<String> = emptyList(), val photoGuide: String? = null, val hidden: Boolean = false)
 
 @Serializable
 data class Category(val id: String, val icon: String, val name: LocalizedText, val subcategories: List<Subcategory>,
-    val attributes: List<String> = emptyList(), val photoGuide: String = "default")
+    val attributes: List<String> = emptyList(), val photoGuide: String = "default",
+    /** Masquée par l'administration : elle ne se choisit plus, mais les annonces qui l'utilisent gardent leur nom de rubrique. */
+    val hidden: Boolean = false)
 
 /** Catalogue piloté par les données : ajouter un domaine ne demande aucune modification du code. */
 @Serializable
 data class Catalog(val version: Int, val attributes: List<AttributeDef>, val photoGuides: Map<String, List<LocalizedText>>, val categories: List<Category>) {
+    /** Ce que la personne peut choisir. */
+    val shown: List<Category> get() = categories.filterNot { it.hidden }.map { c -> if (c.subcategories.any { it.hidden }) c.copy(subcategories = c.subcategories.filterNot { it.hidden }) else c }
     fun category(id: String?) = categories.find { it.id == id }
     fun subcategory(categoryId: String?, id: String?) = category(categoryId)?.subcategories?.find { it.id == id }
     fun attribute(id: String) = attributes.find { it.id == id }

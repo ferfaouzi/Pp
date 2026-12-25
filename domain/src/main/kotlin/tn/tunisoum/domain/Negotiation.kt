@@ -30,7 +30,7 @@ data class Negotiation(
 sealed interface NegotiationResult {
     data class Ok(val negotiation: Negotiation) : NegotiationResult
     data class Error(val reason: Reason) : NegotiationResult
-    enum class Reason { CLOSED, NOT_YOUR_TURN, INVALID_OFFER, NEEDS_CONFIRMATION }
+    enum class Reason { CLOSED, NOT_YOUR_TURN, INVALID_OFFER, BELOW_MINIMUM, NEEDS_CONFIRMATION }
 }
 
 /** Une offre acceptée est un accord de principe, jamais un paiement. */
@@ -39,6 +39,7 @@ object NegotiationEngine {
 
     fun start(id: String, listing: Listing, quantity: Int, unitMillimes: Long, conditions: String, now: Long): NegotiationResult {
         if (!valid(quantity, unitMillimes)) return NegotiationResult.Error(NegotiationResult.Reason.INVALID_OFFER)
+        if (quantity < listing.minQuantity) return NegotiationResult.Error(NegotiationResult.Reason.BELOW_MINIMUM)
         val initial = if (listing.hasPrice) Pricing.quote(listing.priceMillimes!!, listing.tiers, quantity).unitMillimes else null
         return NegotiationResult.Ok(Negotiation(id, listing.id, listing.title, initial,
             listOf(NegotiationOffer(Party.BUYER, quantity, unitMillimes, conditions.trim(), now)),
