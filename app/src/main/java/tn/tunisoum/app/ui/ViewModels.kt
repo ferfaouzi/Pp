@@ -29,7 +29,7 @@ class AppViewModel @Inject constructor(private val settingsRepo: SettingsReposit
     /** Null tant que les préférences ne sont pas lues : l'écran de démarrage reste affiché. */
     val settings: StateFlow<Settings?> = settingsRepo.settings.hot<Settings?>(this, null)
     val rateTable = rates.table.hot(this, null)
-    val online = network.online.hot(this, true)
+    val online = combine(network.online, backend.reachable) { internet, server -> internet || server }.hot(this, true)
     val pendingSync = listings.pendingSync.hot(this, 0)
 
     val refused = listings.refused.hot(this, emptyMap())

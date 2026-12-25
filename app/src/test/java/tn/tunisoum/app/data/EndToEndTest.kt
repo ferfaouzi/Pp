@@ -76,7 +76,7 @@ class EndToEndTest {
     @Test fun expiredSessionRenewsItselfAndARevokedOneAsksToSignIn() = runBlocking {
         val a = Phone().login(); val first = a.session.current!!.access; clock.shift = 2 * 3600_000L; ok(a.account.pull()); assertNotEquals(first, a.session.current!!.access)
         clock.shift = 4 * 3600_000L; val r = (1..6).map { thread { runBlocking { ok(a.trade.pullOrders()) } } }; r.forEach { it.join() }; assertNotNull(a.session.current)
-        clock.shift = 5 * 3600_000L + 1; clock.shift = 6 * 3600_000L; a.relay.net = Net.DOWN; assertEquals(Outcome.OFFLINE, failed(a.account.pull())); assertNotNull("une coupure ne déconnecte pas", a.session.current); a.relay.net = Net.UP; ok(a.account.pull())
+        clock.shift = 5 * 3600_000L + 1; clock.shift = 6 * 3600_000L; a.relay.net = Net.DOWN; assertEquals(Outcome.OFFLINE, failed(a.account.pull())); assertFalse(a.backend.reachable.value); assertNotNull("une coupure ne déconnecte pas", a.session.current); a.relay.net = Net.UP; ok(a.account.pull()); assertTrue(a.backend.reachable.value)
         val other = Phone().login(a.session.current!!.phone); ok(other.account.signOut(everywhere = true)); assertEquals(Outcome.SIGNED_OUT, failed(a.account.pull())); assertNull(a.session.current)
     }
 

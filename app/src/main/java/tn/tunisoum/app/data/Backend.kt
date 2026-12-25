@@ -146,7 +146,13 @@ class Backend @Inject constructor(private val session: SessionStore, private val
         return (client?.takeIf { it.url == u } ?: Client(u, AppModule.retrofit("$u${Api.V1}/", http(u)).create(TunisoumApi::class.java)).also { client = it }).api
     }
 
-    suspend fun <T> call(block: suspend TunisoumApi.() -> T): Outcome<T> {
+    /** Le dernier appel a reçu une réponse. Android peut dire « sans Internet » alors que le serveur répond. */
+    val reachable: StateFlow<Boolean> get() = _reachable
+    private val _reachable = MutableStateFlow(false)
+
+    suspend fun <T> call(block: suspend TunisoumApi.() -> T): Outcome<T> = attempt(block).also { _reachable.value = it is Outcome.Ok || it is Outcome.Failed && it.http != 0 }
+
+    private suspend fun <T> attempt(block: suspend TunisoumApi.() -> T): Outcome<T> {
         val api = api() ?: return Outcome.Failed(Outcome.NO_SERVER)
         return try { Outcome.Ok(api.block()) } catch (e: HttpException) {
             val body = try { e.response()?.errorBody()?.string()?.let { json.decodeFromString<ApiError>(it) } } catch (x: IOException) { null } catch (x: SerializationException) { null }
