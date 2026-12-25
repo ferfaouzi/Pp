@@ -4,6 +4,8 @@
 set -euo pipefail
 : "${BACKUP_PASSPHRASE:?BACKUP_PASSPHRASE manque}"; file=$1; db=$2
 [ "$(psql "$db" -Atc 'select count(*) from auth.users')" = 0 ] || { echo "Cette base contient déjà des comptes : rien n'a été touché." >&2; exit 1; }
+# Un espace ou un retour à la ligne collé par mégarde ne doit pas changer la phrase.
+BACKUP_PASSPHRASE=$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' <<<"$BACKUP_PASSPHRASE")
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 3 -d -o "$work/data.sql" "$file" 3<<<"$BACKUP_PASSPHRASE"
 # Les migrations ont déjà rempli les listes de référence : la sauvegarde les remplace. Tout passe, ou rien ne change.
