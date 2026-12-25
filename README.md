@@ -6,7 +6,7 @@ Les données sont partagées entre les téléphones par **Supabase** (offre grat
 
 **TUNISOUM n'encaisse aucun paiement.** Une offre acceptée est un accord entre deux personnes, pas un paiement.
 
-> **État.** En ligne depuis le 25 décembre 2026, pour un pilote. Tableau de bord : <https://tunisoum-admin.pages.dev>. L'essai sur de vrais téléphones reste à faire ([liste](TESTS.md#à-faire-à-la-main)). Chaque envoi sur `main` republie après tous les contrôles.
+> **État.** En ligne depuis le 25 décembre 2026, pour un pilote. Tableau de bord : <https://tunisoum-admin.pages.dev>. Essai entre deux vrais téléphones confirmé ; il reste une [liste de vérifications](TESTS.md#à-faire-à-la-main). Chaque envoi sur `main` republie après tous les contrôles.
 
 ## Le dépôt
 

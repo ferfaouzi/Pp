@@ -1,6 +1,6 @@
 # Essais
 
-Dernier passage : 25 décembre 2026, version 1.2.0. « Exécuté » veut dire lancé réellement, avec le résultat donné. Sur le service en ligne, seul le contrôle de mise en ligne a été fait ; le reste l'a été sur un Supabase local.
+Dernier passage : 25 décembre 2026, version 1.2.0. « Exécuté » veut dire lancé réellement, avec le résultat donné. Les essais automatiques passent sur un Supabase local ; sur le service en ligne, il y a le contrôle de mise en ligne et les essais du propriétaire, plus bas.
 
 ## Exécutés
 
@@ -39,9 +39,16 @@ Le résultat à jour est toujours sur la [page Actions](https://github.com/ferfa
 | Photos : envoi, refus, effacement | `2-scenario` |
 | Suppression et confidentialité | `exportAndErasureWork`, `1-rls` |
 
+## Confirmé par le propriétaire sur le service en ligne
+
+25 décembre 2026, version 1.2.0, vrais téléphones :
+
+- Compte créé, annonce publiée avec photo en 4G, visible dans le tableau de bord, mise en avant visible dans l'application (captures reçues).
+- Essai entre deux téléphones déclaré réussi. Le détail des étapes n'a pas été noté : la liste ci-dessous reste à cocher point par point.
+
 ## À faire à la main
 
-Ces points n'ont **pas** été essayés. Cochez-les après la mise en ligne, avec deux téléphones et deux connexions différentes (Wi-Fi et 4G).
+À cocher un par un, avec deux téléphones et deux connexions différentes (Wi-Fi et 4G).
 
 - [ ] Installer l'APK sur un vrai téléphone et créer deux comptes.
 - [ ] A publie avec trois photos prises par l'appareil. B voit l'annonce depuis un autre réseau.
@@ -58,4 +65,4 @@ Ces points n'ont **pas** été essayés. Cochez-les après la mise en ligne, ave
 
 ## Pas couverts
 
-Essai de charge, test d'intrusion externe, mesure de batterie, vrais téléphones, tablettes physiques.
+Essai de charge, test d'intrusion externe, mesure de batterie, tablettes physiques.
