@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Génère app/src/main/assets/catalog.json. Modifier les tables ci-dessous puis relancer : aucun code Android à changer."""
+"""Génère android/app/src/main/assets/catalog.json. Modifier les tables ci-dessous puis relancer : aucun code Android à changer."""
 import json, pathlib
 
 def T(s):
@@ -91,6 +91,6 @@ out = {"version": 2,
  "attributes": [{"id": k, "name": T(n), "hint": h, "numeric": bool(num), "inTitle": bool(t)} for k, (n, h, num, t) in ATTR.items()],
  "photoGuides": {k: [T(x) for x in v] for k, v in GUIDES.items()},
  "categories": [{"id": i, "icon": ic, "name": T(n), "attributes": a.split(","), "photoGuide": g, "subcategories": [sub(x) for x in s]} for i, ic, n, a, g, s in CATS]}
-p = pathlib.Path(__file__).resolve().parent.parent / "app/src/main/assets/catalog.json"
+p = pathlib.Path(__file__).resolve().parent.parent / "android/app/src/main/assets/catalog.json"
 p.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 print(len(out["categories"]), "catégories,", sum(len(c["subcategories"]) for c in out["categories"]), "sous-catégories")

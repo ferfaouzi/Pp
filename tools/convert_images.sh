@@ -1,6 +1,6 @@
 #!/bin/sh
 # Convertit les rendus JPEG en WebP (fiche et vignette). Usage : convert_images.sh DOSSIER_RENDUS (Pillow requis)
-exec "${PYTHON:-python3}" - "$1" "$(dirname "$0")/../app/src/main/assets/demo" <<'P'
+exec "${PYTHON:-python3}" - "$1" "$(dirname "$0")/../android/app/src/main/assets/demo" <<'P'
 import sys, pathlib
 from PIL import Image
 src, dst = map(pathlib.Path, sys.argv[1:]); (dst/"thumb").mkdir(parents=True, exist_ok=True)

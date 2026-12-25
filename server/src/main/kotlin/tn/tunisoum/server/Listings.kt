@@ -42,7 +42,7 @@ class Listings(private val db: Db, private val limits: RateLimiter, private val 
         if (problems.isNotEmpty()) fail(HttpStatusCode.UnprocessableEntity, "invalid_listing", problems)
         limits.check("listing:${c.id}", 200, DAY)
         val media = p.media.map(::uuid); val signals = RiskChecker.signals(l).map { it.name }
-        val clean = p.copy(baseVersion = 0, phone = ListingValidator.normalizePhone(p.phone)!!, whatsapp = ListingValidator.normalizePhone(p.whatsapp).orEmpty())
+        val clean = p.copy(baseVersion = 0, phone = ListingValidator.normalizePhone(p.phone).orEmpty(), whatsapp = ListingValidator.normalizePhone(p.whatsapp).orEmpty())
         val cat = catalog.category(p.categoryId); val sub = catalog.subcategory(p.categoryId, p.subcategoryId)
         val words = TextNormalizer.normalize(listOf(p.title, p.brand, p.model, p.reference, cat?.name?.all, sub?.name?.all, p.description, p.city, Delegations.find(p.delegation)?.all, p.attributes.values.joinToString(" ")).joinToString(" "))
         val now = clock.millis()

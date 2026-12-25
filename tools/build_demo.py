@@ -135,7 +135,7 @@ add("needvan", "transport", "machines", "À transporter : moteur de 60 kg, Sfax 
  "sfax", C, 15, kind="TRANSPORT_REQUEST", priceMode="QUOTE", quantity=1, attributes={"from": "Sfax", "to": "Tunis", "goods": "Moteur électrique", "weight": "60 kg", "dimensions": "60 × 40 × 45 cm"}, images=["motor_1"])
 for d in D:
     d["words"] = {v: WORDS[v] for v in [d.get("defects"), d.get("warranty"), *d.get("attributes", {}).values()] if v in WORDS}
-root = pathlib.Path(__file__).resolve().parent.parent / "app/src/main/assets/demo"; root.mkdir(parents=True, exist_ok=True)
+root = pathlib.Path(__file__).resolve().parent.parent / "android/app/src/main/assets/demo"; root.mkdir(parents=True, exist_ok=True)
 (root/"listings.json").write_text(json.dumps(D, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 rows = ["source,title,brand,model,reference,condition,price,currency,delivery_fee,warranty,url,collected_at,attributes",
  "Site DEMO 1,SSD Nova S1 1 To,Nova,S1,NV-S1-1T,NEW,239,TND,7,2 ans,,2026-12-20,storage=1 To",

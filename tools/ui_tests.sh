@@ -1,7 +1,7 @@
 #!/bin/sh
 # Tests sur l'appareil visible par adb. Attention : les données de l'application de test (.debug) sont effacées.
 # Chaque parcours part d'une application vierge. Captures : build/screens. Code de sortie non nul si un test échoue.
-cd "$(dirname "$0")/.." || exit 1
+cd "$(dirname "$0")/../android" || exit 1
 P=tn.tunisoum.app.debug; R=$P.test/androidx.test.runner.AndroidJUnitRunner; bad=0
 ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest || exit 1
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk && adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1
