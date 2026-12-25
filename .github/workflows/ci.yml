@@ -145,7 +145,8 @@ jobs:
       SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY || secrets.SUPABASE_PUBLISHABLE_KEY }}
       REF: ${{ vars.SUPABASE_PROJECT_REF || secrets.SUPABASE_PROJECT_REF }}
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      # Facultatif : le jeton suffit, la CLI crée alors un accès temporaire. Ne sert que si le jeton n'a pas le droit d'écrire dans la base.
+      DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
       BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -157,14 +158,19 @@ jobs:
       - name: Clés présentes ?
         id: ready
         run: |
-          missing=""; for v in SUPABASE_URL SUPABASE_PUBLISHABLE_KEY REF SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD BACKUP_PASSPHRASE; do [ -n "${!v}" ] || missing="$missing $v"; done
+          missing=""; for v in SUPABASE_URL SUPABASE_PUBLISHABLE_KEY REF SUPABASE_ACCESS_TOKEN BACKUP_PASSPHRASE; do [ -n "${!v}" ] || missing="$missing $v"; done
           if [ -n "$missing" ]; then echo "::notice::Base non publiée, il manque :$missing"; echo "Base : **non publiée**. Il manque :$missing. Voir DEPLOYMENT.md" >> "$GITHUB_STEP_SUMMARY"; else echo "base=1" >> "$GITHUB_OUTPUT"; fi
           if [ -n "$missing" ] || [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "Tableau de bord : **non publié**, il manque des clés." >> "$GITHUB_STEP_SUMMARY"; else echo "admin=1" >> "$GITHUB_OUTPUT"; fi
       - name: Migrations en attente
         if: steps.ready.outputs.base
         run: |
           npm install -g "supabase@$SUPABASE_CLI"
-          supabase db push --remote="$REF" --dry-run --yes
+          if ! supabase db push --remote="$REF" --dry-run --yes; then
+            [ -n "$DB_PASSWORD" ] || exit 1
+            echo "::notice::Le jeton ne suffit pas, essai avec le mot de passe de la base"
+            SUPABASE_DB_PASSWORD="$DB_PASSWORD" supabase db push --remote="$REF" --dry-run --yes
+            echo "SUPABASE_DB_PASSWORD=$DB_PASSWORD" >> "$GITHUB_ENV"
+          fi
       - name: Sauvegarde chiffrée avant de toucher à la base
         if: steps.ready.outputs.base
         # Au tout premier envoi, les tables n'existent pas encore : il n'y a rien à sauvegarder.

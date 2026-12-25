@@ -36,7 +36,7 @@ Onglet **Secrets** (valeurs secrètes) :
 | Nom | Où la trouver |
 |---|---|
 | `SUPABASE_ACCESS_TOKEN` | <https://supabase.com/dashboard/account/tokens>. Limitez-le au projet `tunisoum` (voir plus bas) |
-| `SUPABASE_DB_PASSWORD` | Le mot de passe de l'étape 1 |
+| `SUPABASE_DB_PASSWORD` | Facultatif : le mot de passe de l'étape 1. Il ne sert que si le jeton n'a pas le droit d'écrire dans la base |
 | `BACKUP_PASSPHRASE` | Une phrase longue inventée par vous. Gardez-la : sans elle, une sauvegarde ne s'ouvre plus |
 | `CLOUDFLARE_API_TOKEN` | Étape 2 |
 | `CLOUDFLARE_ACCOUNT_ID` | Étape 2 |

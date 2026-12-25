@@ -39,7 +39,7 @@
 | الاسم | منين تجيبها |
 |---|---|
 | `SUPABASE_ACCESS_TOKEN` | من <https://supabase.com/dashboard/account/tokens> |
-| `SUPABASE_DB_PASSWORD` | كلمة السر متاع الخطوة 1 |
+| `SUPABASE_DB_PASSWORD` | كلمة السر متاع الخطوة 1 (موش لازمة كان المفتاح `SUPABASE_ACCESS_TOKEN` عندو الحقوق الكل) |
 | `BACKUP_PASSPHRASE` | جملة طويلة تخترعها إنت. ما تضيعهاش، من غيرها النسخة الاحتياطية ما تتحلش |
 | `CLOUDFLARE_API_TOKEN` | من الخطوة 2 |
 | `CLOUDFLARE_ACCOUNT_ID` | من الخطوة 2 |
